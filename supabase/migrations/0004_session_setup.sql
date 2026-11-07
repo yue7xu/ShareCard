@@ -48,6 +48,8 @@ alter table is4.events
   add column if not exists attempt_no int not null default 1;
 
 -- ---------------------------------------------------------------- updated next_pid: kinds + tombstone exclusion
+-- Drop the old signature (parameter was named p_origin) before redefining.
+drop function if exists is4.next_pid(text);
 
 create or replace function is4.next_pid(p_kind text) returns text
 language plpgsql set search_path = '' as $$
@@ -208,7 +210,7 @@ begin
       select attempt_no + 1 into v_new_attempt from is4.workspaces where id = ws;
       update is4.workspaces set
         attempt_no = v_new_attempt,
-        phase      = 'practice',
+        phase      = case when a->>'mode' = 'roles' then 'practice' else phase end,
         personas   = case when a->>'mode' = 'roles'
                           then (select jsonb_agg(p - 'rel' || '{"rel":""}'::jsonb)
                                 from jsonb_array_elements(personas) p)

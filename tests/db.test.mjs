@@ -53,7 +53,7 @@ assert.equal(g.workspace.me.neighborhood, 'Shadyside');
 assert.equal(g.workspace.kind, 'participant');
 assert.ok(typeof g.workspace.combination === 'number', 'combination is a number');
 assert.equal(g.workspace.phase, 'practice');
-assert.equal(g.workspace.attempt_no, 1);
+assert.equal(g.workspace.attemptNo, 1);
 
 // §3 phase_set
 await api('phase_set', { workspace_id: w2.id, phase: 'warmup' });
@@ -102,7 +102,7 @@ assert.equal((await api('settings_get', { key: 'personas' })).personas[0].mode, 
 // §4c restart: chats mode increments attempt_no, previous messages preserved
 await api('restart', { workspace_id: w2.id, mode: 'chats' });
 const gr = await api('workspace_get', { workspace_id: w2.id });
-assert.equal(gr.workspace.attempt_no, 2, 'restart increments attempt_no');
+assert.equal(gr.workspace.attemptNo, 2, 'restart increments attempt_no');
 assert.equal(gr.workspace.phase, 'warmup', 'phase preserved after restart:chats');
 
 assert.equal((await api('workspace_delete', { workspace_id: w2.id })).deleted, 1);
