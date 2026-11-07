@@ -39,6 +39,7 @@ const NET = (function(){
       return r.output;
     },
     content(url, signal, fresh){ return call("/api/content", {url, fresh:!!fresh}, {signal}); },
+    nextPid(kind){ return call("/api/workspace", {op:"next_pid", kind}, {token:null}); },
     createWorkspace(args){ return call("/api/workspace", Object.assign({op:"create"}, args), {token:null, dev:true}); },
     openWorkspace(id, token){ return call("/api/workspace", {op:"open", id}, {token}); },
     /* Writes for the open session: events, message_put, message_patch, workspace_patch, session_start */

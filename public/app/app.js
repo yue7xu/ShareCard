@@ -53,6 +53,10 @@ function logEvent(type, data){
 
 /* ================= State ================= */
 const STATE = { cond:"ai", tier:(window.APP_CONFIG && window.APP_CONFIG.tier) || "default", trigger:"auto" };
+/* Study config from /api/config — links and combination table. */
+const STUDY_LINKS = (window.APP_CONFIG && window.APP_CONFIG.studyLinks) || {W:"",L1:"",L2:"",L3:""};
+const COMBINATIONS = (window.APP_CONFIG && window.APP_CONFIG.combinations) || {};
+const WARMUP_TASK  = (window.APP_CONFIG && window.APP_CONFIG.warmupTask)  || {contact:"social", link:"W"};
 
 /* ================= AI =================
    Every AI call goes to the server (/api/ai/<task>). The server fills in a prompt template from prompts/*.md,
@@ -249,7 +253,7 @@ const newId = (p) => p + Date.now().toString(36) + Math.random().toString(36).sl
    life mode (family / work / social; Wiese et al. 2011). Contacts have no names: the participant picks a
    role for each at the start, and the role is the chat name (e.g. "Mom", "Manager", "Close friend").
    Gender is set only when the role implies one. Analysis is by life mode and closeness, not by role. */
-const WS = { id:null, me:null, personas:[], pinned:{}, createdAt:null, origin:"study" };
+const WS = { id:null, me:null, personas:[], pinned:{}, createdAt:null, origin:"study", kind:"participant", combination:1, combinationOverridden:false, phase:"practice", attemptNo:1, industry:null };
 const ROLE_OPTIONS = {
   family: ["Mom", "Dad", "Sister", "Brother", "Grandmother", "Grandfather", "Other family member"],
   work:   ["Colleague", "Manager", "Direct report", "Client", "Other work contact"],
@@ -301,7 +305,7 @@ function endDraft(){ DRAFT = null; }
 /* Every event: type, payload, plus context fields from the data dictionary. */
 logEvent = function(type, data){
   const e = {id:newId("e"), type, data:data||{}, seq:++SESSION.seq, client_ts:Date.now(), perf_ms:Math.round(performance.now()),
-    session_id:SESSION.id, workspace_id:WS.id, chat_id:UI.chat, chat_rel:(currentPersona()||{}).rel||null, mode:MODE.dev ? "dev" : "user", draft_id:draftId(), condition:STATE.cond};
+    session_id:SESSION.id, workspace_id:WS.id, chat_id:UI.chat, chat_rel:(currentPersona()||{}).rel||null, mode:MODE.dev ? "dev" : "user", draft_id:draftId(), condition:STATE.cond, phase:WS.phase||null, attempt_no:WS.attemptNo||null};
   EVENTS.unshift(e); if (EVENTS.length > 500) EVENTS.length = 500;
   if (WS.id){ STORE.buf.push(e); STORE.counts.events++; }
   if (STORE.buf.length >= 50) flushEvents();
@@ -376,28 +380,71 @@ let SAVED = null;       // sessions this browser can reopen (all sessions in dev
 const SETUP_MSG = {start:""};
 function renderSetup(){
   const err = h("div",{class:"err-t", role:"alert", id:"su-err"}, SETUP_MSG.start);
-  function start(){
-    err.textContent = "Starting…";
-    createWorkspace(MODE.dev ? "dev" : "study").then(ok => { if (!ok) err.textContent = "This session couldn't be saved. Check that the server is running, then try again."; });
+
+  if (MODE.dev && OWNER.yes) {
+    // Researcher create-session form (developer mode only)
+    const kindSel = h("select",{class:"inp","aria-label":"Session type"},
+      h("option",{value:"participant"},"Research session (P…)"),
+      h("option",{value:"test"},"Test (T…)"),
+      h("option",{value:"pilot"},"Pilot (PILOT…)"));
+    const pidIn  = h("input",{class:"inp",id:"pid-in",placeholder:"Auto",autocomplete:"off","aria-label":"ID override (optional)"});
+    const combIn = h("select",{class:"inp","aria-label":"Combination"},
+      h("option",{value:""},"Auto"), ...[1,2,3,4,5,6,7,8,9].map(i => h("option",{value:String(i)},"Combination "+i)));
+    const indIn  = h("input",{class:"inp",id:"ind-in",placeholder:"Optional",autocomplete:"off","aria-label":"Industry"});
+    async function create(){
+      err.textContent = "Creating…";
+      const args = {kind:kindSel.value};
+      const pv = pidIn.value.trim(); if (pv) args.pid = pv;
+      const cv = combIn.value; if (cv) args.combination = Number(cv);
+      const iv = indIn.value.trim(); if (iv) args.industry = iv;
+      const ok = await createWorkspace(args);
+      if (!ok) err.textContent = "Couldn't create session. Check that the server is running.";
+    }
+    const mine = SAVED || [];
+    const savedDiv = h("div",{class:"saved"});
+    if (mine.length){
+      savedDiv.append(h("div",{class:"fld"},h("div",{class:"lab"},"Recent sessions")));
+      for (const w of mine.slice(0,8)) savedDiv.append(
+        h("button",{class:"it2",type:"button","data-track":"setup.resume",onclick:() => openWorkspace(w)},
+          h("b",null,(w.me&&w.me.pid)||w.pid||"Session"),
+          h("span",null,(w.kind?w.kind+" · ":"")+shortDate(w.createdAt))));
+    } else savedDiv.hidden = true;
+    const createBtn = h("button",{class:"btn pri",type:"button","data-track":"setup.create",onclick:create},"Create session");
+    setupEl.replaceChildren(h("div",{class:"setup-in"},
+      h("h1",null,"New session"),
+      err,
+      h("div",{class:"fld"},h("label",null,"Type"),kindSel),
+      h("div",{class:"fld"},h("label",{for:"pid-in"},"ID"),pidIn),
+      h("div",{class:"fld"},h("label",null,"Combination"),combIn),
+      h("div",{class:"fld"},h("label",{for:"ind-in"},"Industry"),indIn),
+      h("div",{class:"row2"},createBtn,
+        WS.id ? h("button",{class:"link",type:"button","data-track":"setup.cancel",onclick:() => { setupEl.hidden = true; }},"Cancel") : null),
+      savedDiv));
+    setupEl.hidden = false;
+    setupEl.onkeydown = null;
+    setTimeout(() => createBtn.focus(), 0);
+  } else {
+    // Participant waiting screen — no Start button (IRB §2: researcher starts the session)
+    const pidBox = h("div",{class:"pn",id:"waiting-pid"},"");
+    NET.nextPid("participant").then(r => {
+      if (r && r.pid) pidBox.textContent = "Your upcoming session: " + r.pid;
+    }).catch(() => {});
+    const mine = (SAVED || []).filter(x => tokenFor(x.id));
+    const savedDiv = h("div",{class:"saved"});
+    if (mine.length){
+      savedDiv.append(h("div",{class:"fld"},h("div",{class:"lab"},"Continue a session")));
+      for (const w of mine.slice(0,4)) savedDiv.append(
+        h("button",{class:"it2",type:"button","data-track":"setup.resume",onclick:() => openWorkspace(w)},
+          h("b",null,(w.me&&w.me.pid)||"Session"),h("span",null,shortDate(w.createdAt))));
+    } else savedDiv.hidden = true;
+    setupEl.replaceChildren(h("div",{class:"setup-in"},
+      h("h1",null,"Messages"),
+      err,
+      pidBox,
+      savedDiv));
+    setupEl.hidden = false;
+    setupEl.onkeydown = null;
   }
-  const saved = h("div",{class:"saved"});
-  const mine = SAVED || [];
-  if (SAVED===null) saved.append(h("div",{class:"note2"},"Looking for saved sessions…"));
-  else if (mine.length){
-    saved.append(h("div",{class:"fld"}, h("div",{class:"lab"},"Continue")));
-    for (const w of mine.slice(0,8)) saved.append(h("button",{class:"it2", type:"button", "data-track":"setup.resume", onclick:() => openWorkspace(w)},
-      h("b",null, (w.me && w.me.pid) || w.pid || "Session"), h("span",null, shortDate(w.createdAt))));
-  } else saved.hidden = true;
-  const startBtn = h("button",{class:"btn pri", type:"button", "data-track":"setup.start", onclick:start}, "Start");
-  setupEl.replaceChildren(h("div",{class:"setup-in"},
-    h("h1",null,"Messages"),
-    err,
-    h("div",{class:"row2"}, startBtn,
-      WS.id ? h("button",{class:"link", type:"button", "data-track":"setup.cancel", onclick:() => { setupEl.hidden = true; }}, "Cancel") : null),
-    saved));
-  setupEl.hidden = false;
-  setupEl.onkeydown = null;
-  setTimeout(() => startBtn.focus(), 0);
 }
 /* Role picker: one dropdown per contact (family / work / social). The chosen role becomes the chat name
    and is what the AI is told about the relationship. Shown right after Start, and again on resume if a
@@ -418,7 +465,9 @@ function renderRoles(){
     if (sels.some(x => !x.sel.value)) return;
     for (const x of sels) x.p.rel = x.sel.value;
     logEvent("setup.roles_chosen", {roles:Object.fromEntries(sels.map(x => [x.p.mode, x.p.rel]))});
-    savePeople(); setupEl.hidden = true; renderAll();
+    savePeople(); setupEl.hidden = true;
+    setPhase("practice");
+    renderAll();
   }
   setupEl.replaceChildren(h("div",{class:"setup-in"},
     h("h1",null,"Your contacts"),
@@ -441,21 +490,31 @@ function resetSession(){
 }
 /* The server assigns the participant ID (P01, P02… or DEV01… in developer mode) and the personas
    (the developer-mode template if one was saved, otherwise the defaults). The name is never sent. */
-async function createWorkspace(origin){
+async function createWorkspace(args){
+  // args: {kind, pid?, combination?, industry?}
+  const kind = (args && args.kind) || "participant";
   let r;
-  try { r = await NET.createWorkspace({origin, defaults:{personas:DEFAULT_PERSONAS, me:DEFAULT_ME}}); }
+  try { r = await NET.createWorkspace(Object.assign({defaults:{personas:DEFAULT_PERSONAS, me:DEFAULT_ME}}, args)); }
   catch(e){ STORE.failed = true; return false; }
   resetSession();
   const w = normWorkspace(r.workspace);
   NET.token = r.token; STORE.failed = false;
-  Object.assign(WS, {id:w.id, createdAt:w.createdAt, me:Object.assign({}, w.me), personas:w.personas, pinned:{}, origin});   // no name is ever asked for
-  UI.chat = WS.personas[0].id;
-  rememberChat(w, r.token);
+  applyWorkspace(w, r.token);
   if (SAVED) SAVED.unshift(w); else SAVED = [w];
   startSessionDoc();
-  logEvent("setup.created", {origin, pid:w.me.pid});
+  logEvent("setup.created", {kind, pid:w.me.pid});
   renderAll(); renderRoles();
   return true;
+}
+function applyWorkspace(w, token){
+  Object.assign(WS, {
+    id:w.id, createdAt:w.createdAt, me:Object.assign({}, w.me), personas:clean(w.personas), pinned:w.pinned||{},
+    origin:w.origin||"study", kind:w.kind||"participant", combination:w.combination||1,
+    combinationOverridden:!!w.combination_overridden, phase:w.phase||"practice",
+    attemptNo:w.attempt_no||1, industry:w.industry||null,
+  });
+  UI.chat = WS.personas[0].id;
+  if (token) rememberChat(w, token);
 }
 async function openWorkspace(w){
   if (WS.id===w.id && !setupEl.hidden){ setupEl.hidden = true; return; }
@@ -465,9 +524,8 @@ async function openWorkspace(w){
   resetSession();
   const ws = normWorkspace(r.workspace);
   NET.token = r.token; STORE.failed = false;
-  Object.assign(WS, {id:ws.id, createdAt:ws.createdAt, me:ws.me, personas:clean(ws.personas), pinned:ws.pinned || {}, origin:ws.origin || "study"});
-  UI.chat = WS.personas[0].id; setupEl.hidden = true;
-  if (!MODE.dev) rememberChat(ws, r.token);
+  applyWorkspace(ws, MODE.dev ? null : r.token);
+  setupEl.hidden = true;
   for (const d of r.messages || []) MSGS.set(d.id, fromDoc(d));
   startSessionDoc();
   logEvent(MODE.dev ? "dev.session_opened" : "setup.resumed", {});
@@ -484,6 +542,64 @@ function selectChat(id){
   UI.chat = id; logEvent("persona_selected", {chat_id:id, rel:(currentPersona()||{}).rel});
   renderAll();
 }
+/* Phase management */
+const PHASES = ["practice","warmup","task1","task2","task3","explore","exit"];
+function setPhase(phase){
+  if (!PHASES.includes(phase)) return;
+  WS.phase = phase;
+  logEvent("phase.set", {phase});
+  if (OWNER.yes && WS.id) NET.dev("phase_set", {workspace_id:WS.id, phase}).catch(() => {});
+  renderModPanel();
+}
+/* Returns the study link URL for the current phase/combination. */
+function linkForPhase(phase){
+  if (phase==="warmup") return STUDY_LINKS[WARMUP_TASK.link] || "";
+  const idx = {task1:0, task2:1, task3:2}[phase];
+  if (idx == null || !WS.combination || !COMBINATIONS[WS.combination]) return "";
+  const slot = COMBINATIONS[WS.combination][idx];
+  return slot ? (STUDY_LINKS[slot.link] || "") : "";
+}
+function contactForPhase(phase){
+  if (phase==="warmup") return WARMUP_TASK.contact;
+  const idx = {task1:0, task2:1, task3:2}[phase];
+  if (idx == null || !WS.combination || !COMBINATIONS[WS.combination]) return null;
+  const slot = COMBINATIONS[WS.combination][idx];
+  return slot ? slot.contact : null;
+}
+
+/* Moderator panel: opened with Shift+M, no PIN needed. */
+const MOD = { open: false };
+function renderModPanel(){
+  const el = document.getElementById("mod-panel"); if (!el) return;
+  el.hidden = !MOD.open;
+  if (!MOD.open) return;
+  const phases = [
+    {p:"warmup", label:"Warm-up"},
+    {p:"task1",  label:"Task 1"},
+    {p:"task2",  label:"Task 2"},
+    {p:"task3",  label:"Task 3"},
+    {p:"explore",label:"Explore"},
+    {p:"exit",   label:"Cards"},
+  ];
+  const btns = phases.map(({p, label}) => {
+    const link = linkForPhase(p);
+    const btn = h("button",{class:"mod-btn"+(WS.phase===p?" active":""), type:"button", onclick:() => {
+      setPhase(p);
+      if (link){ input.value = link; autoGrow(); syncSend(); widget.refresh(); }
+    }}, label);
+    return btn;
+  });
+  const info = WS.id ? h("div",{class:"mod-info"},
+    "Session: " + (WS.me && WS.me.pid || "—"),
+    h("span",null," · Combo " + (WS.combination||"?") + " · Phase: " + (WS.phase||"?"))) : h("div",{class:"mod-info"},"No active session");
+  el.replaceChildren(info, h("div",{class:"mod-btns"}, ...btns));
+}
+function toggleModPanel(){
+  MOD.open = !MOD.open;
+  logEvent("mod.panel_toggle", {open:MOD.open});
+  renderModPanel();
+}
+
 async function enterDev(){
   if (!OWNER.yes) return;
   MODE.dev = true; logEvent("dev.enter", {});
@@ -759,7 +875,7 @@ function renderSide(){
   if (!WS.id){ $("#convs").replaceChildren(); return; }
   const rows = WS.personas.map(p => ({p, last:threadOf(p.id).slice(-1)[0]}))
     .filter(r => !q || chatName(r.p).toLowerCase().includes(q))
-    .sort((x,y) => (y.last ? y.last.time : 0) - (x.last ? x.last.time : 0) || WS.personas.indexOf(x.p) - WS.personas.indexOf(y.p));
+    .sort((x, y) => { const O = {family:0, work:1, social:2}; return (O[x.p.mode]??99) - (O[y.p.mode]??99); });
   $("#convs").replaceChildren(...rows.map(({p, last}) => {
     const cur = p.id===UI.chat, nm = chatName(p);
     return h("button",{class:"conv", type:"button", "aria-current":String(cur), "data-track":"sidebar.conversation", onclick:() => selectChat(p.id)},
@@ -794,7 +910,25 @@ function renderThread(){
 function renderMenu(){
   const who = $("#whoami"); if (who) who.textContent = WS.me ? WS.me.pid + (MODE.dev ? " · developer mode" : "") : "";
 }
-function renderAll(){ renderSide(); if (!WS.id) return; renderTop(); renderThread(); renderAttach(); renderMenu(); widget.refresh(); syncSend(); updateCounts(); }
+/* Card overview for exit interview (§3c): all cards sent in current attempt, grouped by contact. */
+function renderCardsOverview(){
+  const el = document.getElementById("cards-overview"); if (!el) return;
+  el.hidden = (WS.phase !== "exit");
+  if (el.hidden) return;
+  const groups = WS.personas.map(p => {
+    const cards = threadOf(p.id).filter(m => m.kind==="card" && (m.attemptNo==null || m.attemptNo===WS.attemptNo));
+    return {p, cards};
+  }).filter(g => g.cards.length);
+  if (!groups.length){ el.replaceChildren(h("div",{class:"pn"},"No cards sent yet.")); return; }
+  el.replaceChildren(...groups.map(({p, cards}) =>
+    h("div",{class:"cov-group"},
+      h("div",{class:"cov-name"}, chatName(p)),
+      ...cards.map(m => {
+        const c = m.card.content;
+        return h("div",{class:"cov-card"}, h("b",null, c.title || "Link"), h("span",null, m.card.intent && m.card.intent.primary || ""), h("a",{href:c.sourceUrl, target:"_blank", rel:"noopener"}, c.sourceUrl ? hostOf(c.sourceUrl) : ""));
+      }))));
+}
+function renderAll(){ renderSide(); if (!WS.id) return; renderTop(); renderThread(); renderAttach(); renderMenu(); renderCardsOverview(); renderModPanel(); widget.refresh(); syncSend(); updateCounts(); }
 
 /* ================= Composer ================= */
 const input = $("#input");
@@ -1243,16 +1377,37 @@ for (const r of document.querySelectorAll('input[name="tier"]')) r.addEventListe
 function newChat(){ closePops(); closeProfile(); renderSetup(); setupEl.hidden = false; loadSaved(); }
 $("#newsetup").addEventListener("click", newChat);
 $("#devnew").addEventListener("click", newChat);
-/* Developer mode: the first time, the toggle asks for the moderator PIN (checked by the server). */
+/* Developer mode: Shift+D opens a PIN prompt (the moderator PIN, checked by the server).
+   Moderator panel: Shift+M toggles the panel (no PIN needed). */
 const pinRow = $("#pinrow"), pinIn = $("#pinin"), pinErr = $("#pinerr");
-$("#devtoggle").addEventListener("change", (e) => {
+function showDevPin(){
+  pinRow.hidden = false; pinErr.textContent = ""; pinIn.value = "";
+  setTimeout(() => pinIn.focus(), 0);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.shiftKey && e.key==="M" && !e.ctrlKey && !e.metaKey){
+    // Don't trigger when typing in an input
+    if (document.activeElement && (document.activeElement.tagName==="INPUT"||document.activeElement.tagName==="TEXTAREA"||document.activeElement.tagName==="SELECT")) return;
+    e.preventDefault(); toggleModPanel();
+  }
+  if (e.shiftKey && e.key==="D" && !e.ctrlKey && !e.metaKey){
+    if (document.activeElement && (document.activeElement.tagName==="INPUT"||document.activeElement.tagName==="TEXTAREA"||document.activeElement.tagName==="SELECT")) return;
+    e.preventDefault();
+    if (MODE.dev){ exitDev(); }
+    else if (OWNER.yes){ enterDev(); }
+    else { showDevPin(); }
+  }
+});
+/* Keep the legacy checkbox wired (for the ⋯ menu, hidden from participants). */
+const _devToggle = document.getElementById("devtoggle");
+if (_devToggle) _devToggle.addEventListener("change", (e) => {
   if (!e.target.checked){ exitDev(); return; }
   if (OWNER.yes){ enterDev(); return; }
-  e.target.checked = false; pinRow.hidden = false; pinErr.textContent = ""; pinIn.value = ""; pinIn.focus();
+  e.target.checked = false; showDevPin();
 });
 async function unlockDev(){
   const pin = pinIn.value.trim(); if (!pin) return;
-  try { await NET.unlockDev(pin); OWNER.yes = true; pinRow.hidden = true; $("#devtoggle").checked = true; logEvent("dev.unlocked", {}); enterDev(); }
+  try { await NET.unlockDev(pin); OWNER.yes = true; pinRow.hidden = true; if (_devToggle) _devToggle.checked = true; logEvent("dev.unlocked", {}); enterDev(); }
   catch(e){ pinErr.textContent = e && e.code==="forbidden" ? "Wrong PIN." : "Couldn't check the PIN."; logEvent("dev.unlock_failed", {code:e && e.code}); }
 }
 $("#pinok").addEventListener("click", unlockDev);
