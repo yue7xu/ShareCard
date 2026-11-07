@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Messages</title>
+<link rel="stylesheet" href="/app/styles.css">
+</head>
+<body>
+<div class="win">
+  <aside class="side">
+    <div class="side-top">
+      <div class="side-title"><b>Messages</b></div>
+      <input class="search" id="search" placeholder="Search" aria-label="Search conversations">
+    </div>
+    <div class="devbar" id="devbar" hidden><span id="devcount">Sessions</span><button type="button" id="devnew" data-track="dev.new_session">+ New session</button><select class="devsel" id="devsel" aria-label="Session" data-track="dev.session"></select></div>
+    <div hidden>
+    </div>
+    <nav class="convs" id="convs" aria-label="Conversations"></nav>
+    <div class="side-foot" id="sidefoot" hidden><span class="dot" id="ai-dot"></span><span id="ai-text">Live AI: connecting…</span></div>
+  </aside>
+
+  <section class="main">
+    <header class="top">
+      <div class="spacer"></div>
+      <div class="who"><button class="who-btn" id="whobtn" type="button" aria-haspopup="dialog" aria-expanded="false" data-track="contact.open"><div class="av avs" id="top-av">?</div><b id="top-name"></b></button></div>
+      <div class="topctl"></div>
+      <button class="ico" id="studybtn" aria-label="Study settings" aria-expanded="false">⋯</button>
+    </header>
+    <div class="pin" id="pin" hidden></div>
+    <div class="prof" id="prof" role="dialog" aria-label="Contact" hidden></div>
+    <div class="thread" id="thread" aria-live="polite"></div>
+
+    <div class="comp" id="comp">
+      <div id="widget-slot"></div>
+      <div class="bar">
+        <button class="plus" id="plusbtn" aria-label="Samples" aria-expanded="false" hidden>+</button>
+        <div class="field">
+          <div id="attslot"></div>
+          <div class="line">
+            <textarea id="input" rows="1" placeholder="Message" aria-label="Message" aria-describedby="khint"></textarea>
+            <button class="send" id="send" aria-label="Send" disabled>↑</button>
+          </div>
+        </div>
+      </div>
+      <div class="sr-only" id="khint">Enter sends. Shift and Enter adds a new line. A message with a link shows a card preview before sending.</div>
+      <div class="pop" id="plusmenu" hidden></div>
+    </div>
+    <div class="pop" id="studymenu" hidden>
+      <div class="ph">Session</div>
+      <div class="pn" id="whoami"></div>
+      <div class="opt-row"><label for="devtoggle">Developer mode</label><input type="checkbox" id="devtoggle" data-track="dev.toggle"></div>
+      <div id="pinrow" hidden>
+        <div class="opt-row"><input class="inp" id="pinin" type="password" inputmode="numeric" autocomplete="off" placeholder="Moderator PIN" aria-label="Moderator PIN"><button class="btn" id="pinok" type="button">Unlock</button></div>
+        <div class="pn err-t" id="pinerr" role="alert"></div>
+      </div>
+      <div id="devonly" hidden>
+        <button class="btn" id="newsetup" type="button">New session</button>
+        <hr>
+        <div class="ph">Study condition</div>
+        <div class="opt-row"><span>Share cards (AI)</span><input type="radio" name="cond" id="cond-ai" value="ai" checked></div>
+        <div class="opt-row"><span>Plain links (baseline)</span><input type="radio" name="cond" id="cond-base" value="baseline"></div>
+        <hr>
+        <div class="ph">Card trigger</div>
+        <div class="opt-row"><span>Preview opens on Send</span><input type="radio" name="trig" id="trig-auto" value="auto" checked></div>
+        <div class="opt-row"><span>“Share as card” button</span><input type="radio" name="trig" id="trig-btn" value="button"></div>
+        <hr>
+        <div class="ph">Model</div>
+        <div class="opt-row"><span>Quick</span><input type="radio" name="tier" id="tier-q" value="quick"></div>
+        <div class="opt-row"><span>Default</span><input type="radio" name="tier" id="tier-d" value="default"></div>
+        <hr>
+        <div class="ph">Interaction data</div>
+        <div class="pn" id="evcount">Nothing recorded yet</div>
+        <button class="btn" id="dl" type="button">Download data (JSON)</button>
+      </div>
+    </div>
+  </section>
+  <div class="setup" id="setup" hidden></div>
+</div>
+
+<!-- Load order: taxonomy (shared with the server's prompts) → fixtures → network client → app -->
+<script>
+(function(){
+  function load(src){ return new Promise(function(ok, bad){ var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.body.appendChild(s); }); }
+  Promise.all([fetch("/app/taxonomy.json").then(function(r){ return r.json(); }), fetch("/api/config").then(function(r){ return r.json(); }).catch(function(){ return {}; })])
+    .then(function(x){ window.TAXONOMY = x[0]; window.APP_CONFIG = x[1]; return load("/app/fixtures.js"); })
+    .then(function(){ return load("/app/net.js"); })
+    .then(function(){ return load("/app/app.js"); });
+})();
+</script>
+</body>
+</html>
