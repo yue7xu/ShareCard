@@ -1381,6 +1381,7 @@ $("#devnew").addEventListener("click", newChat);
    Moderator panel: Shift+M toggles the panel (no PIN needed). */
 const pinRow = $("#pinrow"), pinIn = $("#pinin"), pinErr = $("#pinerr");
 function showDevPin(){
+  studymenu.hidden = false; // open the menu so the PIN field is visible
   pinRow.hidden = false; pinErr.textContent = ""; pinIn.value = "";
   setTimeout(() => pinIn.focus(), 0);
 }

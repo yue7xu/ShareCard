@@ -175,7 +175,7 @@ a.anc:hover{border-color:var(--accent)}
 .sh-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 
 /* Popovers */
-.pop{position:absolute;z-index:6;background:var(--sheet);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:6px;display:flex;flex-direction:column}
+.pop{position:absolute;z-index:9;background:var(--sheet);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:6px;display:flex;flex-direction:column}
 .pop .ph{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:8px 10px 4px}
 .pop .pn{font-size:12px;color:var(--muted);padding:0 10px 6px}
 .pop .it{all:unset;box-sizing:border-box;cursor:pointer;border-radius:8px;padding:7px 10px;display:flex;flex-direction:column;gap:3px}
