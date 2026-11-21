@@ -33,9 +33,8 @@ async function store(url: string, s: Source) {
 }
 
 /** Stage 1: turn a link into either a place with facts, or a plain link preview. */
-export async function getSource(url: string, now: string, think = false): Promise<Source> {
-  const cacheKey = think ? url + '#think' : url;
-  const hit = await cached(cacheKey);
+export async function getSource(url: string, now: string): Promise<Source> {
+  const hit = await cached(url);
   if (hit) return hit;
   const id = idFor(url);
   let s: Source;
@@ -50,21 +49,20 @@ export async function getSource(url: string, now: string, think = false): Promis
       page = await readPage(url);
     } catch {
       s = { kind: 'link', id, url, header: null };
-      await store(cacheKey, s);
+      await store(url, s);
       return s;
     }
     const out = await askJson<{ in_scope: boolean; place_type?: string; facts?: Fact[] }>(
       EXTRACT_MODEL(),
       EXTRACT_PROMPT,
       `<og>${JSON.stringify(page.og)}</og>\n<jsonld>${page.jsonld}</jsonld>\n<page>${page.text}</page>\n<now>${now}</now>`,
-      4000,
-      { think }
+      4000
     );
     s =
       out.in_scope && out.facts?.length && page.header
         ? { kind: 'place', id, url, placeType: out.place_type || 'place', header: page.header, facts: out.facts }
         : { kind: 'link', id, url, header: page.header };
   }
-  await store(cacheKey, s);
+  await store(url, s);
   return s;
 }

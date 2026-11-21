@@ -49,7 +49,6 @@ export default function Page() {
   const [code, setCode] = useState('');
   const [session, setSession] = useState<string | null>(null);
   const [mod, setMod] = useState(false);
-  const [think, setThink] = useState(false);
   const [contact, setContact] = useState<Contact>('Aunt');
   const [threads, setThreads] = useState<Record<Contact, Msg[]>>({ Aunt: [], Friend: [], Judy: [] });
   const [texts, setTexts] = useState<Record<Contact, string>>({ Aunt: '', Friend: '', Judy: '' });
@@ -77,7 +76,6 @@ export default function Page() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     setMod(q.get('mod') === '1');
-    setThink(q.get('think') === '1');
     const p = q.get('p');
     if (p) start(p);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,7 +139,7 @@ export default function Page() {
         const r = await fetch('/api/card', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages, think }),
+          body: JSON.stringify({ messages }),
           signal: ctrl.signal
         });
         const j: CardResponse = await r.json();
@@ -325,7 +323,6 @@ export default function Page() {
       {mod && (
         <div className="modbar">
           <span style={{ fontWeight: 600, color: '#3a3a3c' }}>{code}</span>
-          {think && <span>thinking on</span>}
           {resp && <span>{(resp.ms / 1000).toFixed(1)} s</span>}
           <div style={{ flex: 1 }} />
           <div className="seg">
@@ -400,7 +397,11 @@ export default function Page() {
             <div className="composer-wrap">
               <div className="composer">
                 {showSkeleton && (
-                  <div className="draft" aria-label="Loading preview" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="draft" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div className="status" role="status">
+                      <span className="spin" aria-hidden="true" />
+                      Reading the page…
+                    </div>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                       <div className="skel" style={{ width: 40, height: 40, borderRadius: 8 }} />
                       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -425,8 +426,14 @@ export default function Page() {
                               <div className="dtitle">{c.header.title}</div>
                               <div className="dsite">{c.header.site}</div>
                             </div>
+                            {loading && (
+                              <div className="status" role="status">
+                                <span className="spin" aria-hidden="true" />
+                                Updating…
+                              </div>
+                            )}
                           </div>
-                          <div className={'rows' + (loading ? ' updating' : '')}>
+                          <div className={'rows' + (loading ? ' updating' : '')} aria-busy={loading}>
                             {rowsFor(c).map((r) => (
                               <div
                                 key={r.ek}
