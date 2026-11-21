@@ -116,3 +116,4 @@ button { font: inherit; cursor: pointer; }
 .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--gray5); border-top-color: var(--secondary); animation: spin 0.8s linear infinite; flex: 0 0 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+.owngroup { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 220px; }

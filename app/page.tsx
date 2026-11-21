@@ -497,25 +497,27 @@ export default function Page() {
                           {s.label}
                         </button>
                       ))}
-                      <label htmlFor="own-detail" className="sr">
-                        Your own detail
-                      </label>
-                      <input
-                        id="own-detail"
-                        className="ownin"
-                        placeholder="Your own detail"
-                        value={ownText}
-                        onChange={(e) => setOwnText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addOwn();
-                          }
-                        }}
-                      />
-                      <button className="textbtn" onClick={addOwn}>
-                        Add
-                      </button>
+                      <div className="owngroup">
+                        <label htmlFor="own-detail" className="sr">
+                          Your own detail
+                        </label>
+                        <input
+                          id="own-detail"
+                          className="ownin"
+                          placeholder="Your own detail"
+                          value={ownText}
+                          onChange={(e) => setOwnText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              addOwn();
+                            }
+                          }}
+                        />
+                        <button className="textbtn" onClick={addOwn}>
+                          Add
+                        </button>
+                      </div>
                     </div>
 
                     <div className="foot">
