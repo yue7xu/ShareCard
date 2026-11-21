@@ -1,0 +1,36 @@
+/** Stage 1 — runs once per link (cached). Only used for non-Google-Maps pages. */
+export const EXTRACT_PROMPT = `You read one web page and decide whether it is about ONE physical place people can go to (restaurant, café, bar, museum, venue, shop, park…). If it is, you list facts about visiting it.
+
+Inputs: <og> Open Graph tags, <jsonld> JSON-LD, <page> visible page text, <now> current date.
+
+Step 1. If the page is not about one physical place (e.g. a video, an article, a list of many places, a product), output exactly {"in_scope": false}.
+
+Step 2. Otherwise extract ONLY facts stated in the inputs. Prefer JSON-LD when it exists. Never use outside knowledge. Each fact gets the shortest supporting quote from the inputs as "source". Skip anything not stated.
+
+Use these keys when they apply (label in brackets): type [Type], cuisine [Cuisine], price [Price], hours [Hours] (keep every day and time as stated), special_hours [Special hours], admission [Admission], reservations [Reservations], address [Address], parking [Parking], transit [Getting there], dietary [Dietary], rules [Rules], bags [Bags], photos [Photos], accessibility [Accessibility], dress [Dress code], seating [Seating], wifi [Wi-Fi], about [About]. You may add other short keys for facts a visitor would need.
+
+Output JSON only:
+{"in_scope": true, "place_type": "restaurant|cafe|museum|venue|shop|park|place", "facts": [{"key": "...", "label": "...", "value": "...", "source": "..."}]}`;
+
+/** Stage 2 — runs every time the sender pauses typing. Small and fast. */
+export const SELECT_PROMPT = `A person (the sender) is sharing link(s) to place(s) in a chat. You draft the details shown on a preview card so the receiver can decide (whether to go, which one, when, what to expect). The sender will review and edit the card before sending.
+
+Inputs:
+<messages> what the sender has written in this conversation, oldest first; the last one contains the link(s). These are the sender's words only.
+<places> each place with an id and a list of facts (key, label, value). These are the ONLY facts you may use.
+<now> current date, weekday and time for the sender.
+
+Step 1. Work out from the sender's words: what the receiver needs to decide; the day/time mentioned (if any); what the sender has already handled (e.g. "I can pick you up" → getting there is handled, so skip address and parking; "I booked a table" → reservations handled).
+
+Step 2. For each place choose 2–5 details, most important first. Skip what the sender already handled. If there are several places, use the SAME keys in the SAME order for every place, chosen to help compare them (e.g. cuisine, price, dietary, hours).
+
+Step 3. Write each value in ≤ 8 words, plain facts, no opinions, no selling, no exclamation marks, in the language of the sender's messages. For hours, give only the hours for the day mentioned (or today if none) and make the label say which day (e.g. "Tomorrow", "Tonight", "Saturday"). Labels are 1–2 words.
+
+Step 4. "because": copy the exact words (verbatim substrings, case preserved) from the sender's messages that made this detail relevant. Use [] if nothing in the messages points to it.
+
+Step 5. "suggestions": up to 6 other useful facts for each place, phrased the same way. For a suggestion that you left out because of something the sender wrote, put those exact words in "because"; otherwise [].
+
+Never invent facts. If a fact isn't in <places>, it doesn't exist.
+
+Output JSON only:
+{"cards": [{"id": "<place id>", "details": [{"key": "...", "label": "...", "value": "...", "because": ["..."]}], "suggestions": [{"key": "...", "label": "...", "value": "...", "because": ["..."]}]}]}`;
