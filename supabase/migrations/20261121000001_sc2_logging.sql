@@ -27,6 +27,12 @@ alter table public.sc2_sessions enable row level security;
 alter table public.sc2_events enable row level security;
 alter table public.sc2_place_cache enable row level security;
 
+drop policy if exists sc2_sessions_insert on public.sc2_sessions;
+drop policy if exists sc2_events_insert on public.sc2_events;
+drop policy if exists sc2_cache_select on public.sc2_place_cache;
+drop policy if exists sc2_cache_insert on public.sc2_place_cache;
+drop policy if exists sc2_cache_update on public.sc2_place_cache;
+
 -- The app can only add rows to sessions/events; nobody can read them with the public key.
 create policy sc2_sessions_insert on public.sc2_sessions for insert to anon with check (true);
 create policy sc2_events_insert on public.sc2_events for insert to anon with check (true);
