@@ -18,7 +18,7 @@ Every action is logged to `sc2_events` (card_shown, remove, restore, edit, add_s
 
 ## Setup
 
-1. Supabase: run `supabase/schema.sql`.
+1. Supabase: run `supabase/migrations/20261121000001_sc2_logging.sql` in the SQL editor (or `supabase db push`).
 2. Environment variables (Vercel → Settings → Environment Variables): see `.env.example`.
    - `ANTHROPIC_API_KEY`, `GOOGLE_MAPS_API_KEY` (enable "Places API (New)") — server-only.
    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
