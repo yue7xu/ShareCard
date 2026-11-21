@@ -56,7 +56,7 @@ export async function getSource(url: string, now: string): Promise<Source> {
       EXTRACT_MODEL(),
       EXTRACT_PROMPT,
       `<og>${JSON.stringify(page.og)}</og>\n<jsonld>${page.jsonld}</jsonld>\n<page>${page.text}</page>\n<now>${now}</now>`,
-      2500
+      4000
     );
     s =
       out.in_scope && out.facts?.length && page.header

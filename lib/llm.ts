@@ -8,10 +8,12 @@ function anthropic(): Anthropic {
 }
 
 /** Call Claude and parse the first JSON object in its reply. */
-export async function askJson<T>(model: string, system: string, user: string, maxTokens = 1500): Promise<T> {
+export async function askJson<T>(model: string, system: string, user: string, maxTokens = 3000): Promise<T> {
   const res = await anthropic().messages.create({
     model,
     max_tokens: maxTokens,
+    // No extended thinking: these are short, structured tasks and thinking adds ~15 s and eats the token budget
+    thinking: { type: 'disabled' },
     system,
     messages: [{ role: 'user', content: user }]
   });
