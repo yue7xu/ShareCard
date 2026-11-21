@@ -20,8 +20,13 @@ export async function askJson<T>(model: string, system: string, user: string, ma
     .join('');
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
-  if (start < 0 || end < start) throw new Error('Model did not return JSON');
-  return JSON.parse(text.slice(start, end + 1)) as T;
+  const where = `${model}, stop=${res.stop_reason}, blocks=${res.content.map((b) => b.type).join('+')}`;
+  if (start < 0 || end < start) throw new Error(`Model did not return JSON (${where}): ${text.slice(0, 160)}`);
+  try {
+    return JSON.parse(text.slice(start, end + 1)) as T;
+  } catch {
+    throw new Error(`Bad JSON (${where}): ${text.slice(start, start + 160)}`);
+  }
 }
 
 export const SELECT_MODEL = () => process.env.CLAUDE_SELECT_MODEL || 'claude-haiku-5-5';
