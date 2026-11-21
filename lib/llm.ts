@@ -12,8 +12,10 @@ export async function askJson<T>(model: string, system: string, user: string, ma
   const res = await anthropic().messages.create({
     model,
     max_tokens: maxTokens,
-    // No extended thinking: these are short, structured tasks and thinking adds ~15 s and eats the token budget
-    thinking: { type: 'disabled' },
+    // No thinking before the answer: these are short, structured tasks and thinking adds ~15 s and eats the token budget.
+    // Current models take "between_tools" (no pre-answer thinking) instead of "disabled".
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    thinking: { type: 'between_tools' } as any,
     system,
     messages: [{ role: 'user', content: user }]
   });
