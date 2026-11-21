@@ -35,12 +35,13 @@ export async function POST(req: Request) {
   const last = messages[messages.length - 1] || '';
   const urls = Array.from(new Set((last.match(URL_RE) || []).map((u) => u.replace(/[?.,!)]+$/, '')))).slice(0, 3);
   const now = nowString();
+  const think = body.think === true;
   const res: CardResponse = { cards: [], links: [], ms: 0 };
   if (!urls.length) return NextResponse.json(res);
 
   let sources: Source[];
   try {
-    sources = await Promise.all(urls.map((u) => getSource(u, now)));
+    sources = await Promise.all(urls.map((u) => getSource(u, now, think)));
   } catch (e) {
     res.error = (e as Error).message;
     res.links = urls.map((u) => ({ id: u, url: u, header: null }));
@@ -59,7 +60,9 @@ export async function POST(req: Request) {
         SELECT_PROMPT,
         `<messages>\n${messages.map((m, i) => `${i + 1}. ${m}`).join('\n')}\n</messages>\n<places>${JSON.stringify(
           places.map((p) => ({ id: p.id, type: p.placeType, name: p.header.title, facts: p.facts.map(({ key, label, value }) => ({ key, label, value })) }))
-        )}</places>\n<now>${now}</now>`
+        )}</places>\n<now>${now}</now>`,
+        3000,
+        { think }
       );
       res.cards = places.map((p): DraftCard => {
         const c = out.cards?.find((x) => x.id === p.id);

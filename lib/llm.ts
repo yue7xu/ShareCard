@@ -9,10 +9,17 @@ function anthropic(): Anthropic {
 }
 
 /** Call Claude and parse the first JSON object in its reply. */
-export async function askJson<T>(model: string, system: string, user: string, maxTokens = 3000): Promise<T> {
+export async function askJson<T>(
+  model: string,
+  system: string,
+  user: string,
+  maxTokens = 3000,
+  opts: { think?: boolean } = {}
+): Promise<T> {
   // No thinking before the answer: these are short, structured tasks and thinking adds ~15 s and eats the token budget.
   // Models differ in how they spell "off" ("between_tools" vs "disabled"), so remember what works per model.
-  const tryModes = thinkingMode.has(model) ? [thinkingMode.get(model)!] : ['between_tools', 'disabled'];
+  // opts.think = leave the model's default thinking on (comparison/debug only)
+  const tryModes = opts.think ? ['default'] : thinkingMode.has(model) ? [thinkingMode.get(model)!] : ['between_tools', 'disabled'];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let res: any;
   let lastErr: unknown;
@@ -20,13 +27,13 @@ export async function askJson<T>(model: string, system: string, user: string, ma
     try {
       res = await anthropic().messages.create({
         model,
-        max_tokens: maxTokens,
+        max_tokens: mode === 'default' ? Math.max(maxTokens, 16000) : maxTokens,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        thinking: { type: mode } as any,
+        ...(mode === 'default' ? {} : { thinking: { type: mode } as any }),
         system,
         messages: [{ role: 'user', content: user }]
       });
-      thinkingMode.set(model, mode);
+      if (mode !== 'default') thinkingMode.set(model, mode);
       break;
     } catch (e) {
       lastErr = e;
