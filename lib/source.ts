@@ -35,7 +35,7 @@ async function store(url: string, s: Source) {
 /** Stage 1: turn a link into either a place with facts, or a plain link preview. */
 export async function getSource(url: string, now: string): Promise<Source> {
   const hit = await cached(url);
-  if (hit) return hit;
+  if (hit && !(hit.kind === 'link' && isMapsUrl(url))) return hit;
   const id = idFor(url);
   let s: Source;
   if (isMapsUrl(url)) {
@@ -63,6 +63,6 @@ export async function getSource(url: string, now: string): Promise<Source> {
         ? { kind: 'place', id, url, placeType: out.place_type || 'place', header: page.header, facts: out.facts }
         : { kind: 'link', id, url, header: page.header };
   }
-  await store(url, s);
+  if (!(s.kind === 'link' && isMapsUrl(url))) await store(url, s);
   return s;
 }

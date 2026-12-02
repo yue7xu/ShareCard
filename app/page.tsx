@@ -59,6 +59,7 @@ export default function Page() {
   const [code, setCode] = useState('');
   const [session, setSession] = useState<string | null>(null);
   const [mod, setMod] = useState(false);
+  const [dev, setDev] = useState(false);
   const [contact, setContact] = useState<Contact>('Aunt');
   const [threads, setThreads] = useState<Record<Contact, Msg[]>>({ Aunt: [], Friend: [], Judy: [] });
   const [texts, setTexts] = useState<Record<Contact, string>>({ Aunt: '', Friend: '', Judy: '' });
@@ -94,9 +95,18 @@ export default function Page() {
     const q = new URLSearchParams(window.location.search);
     setMod(q.get('mod') === '1');
     const p = q.get('p');
-    if (p) start(p);
+    if (q.get('dev') === '1') startDev();
+    else if (p) start(p);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Developer mode: skip the participant code, show the moderator bar, write nothing to the database. */
+  function startDev() {
+    setDev(true);
+    setMod(true);
+    setCode('DEV');
+    setSession('dev');
+  }
 
   async function start(c: string) {
     const r = await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c }) });
@@ -107,14 +117,14 @@ export default function Page() {
 
   const log = useCallback(
     (type: string, payload: Record<string, unknown> = {}) => {
-      if (!session) return;
+      if (!session || dev) return;
       fetch('/api/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: session, type, contact, payload })
       }).catch(() => {});
     },
-    [session, contact]
+    [session, contact, dev]
   );
 
   // ---------- draft lifecycle ----------
@@ -445,6 +455,9 @@ export default function Page() {
           <button className="primary" type="submit" disabled={!code.trim()}>
             Continue
           </button>
+          <button className="textbtn" type="button" onClick={startDev}>
+            Developer mode
+          </button>
         </form>
       </div>
     );
@@ -458,6 +471,7 @@ export default function Page() {
       {mod && (
         <div className="modbar">
           <span style={{ fontWeight: 600, color: '#3a3a3c' }}>{code}</span>
+          {dev && <span>not logged</span>}
           {resp && <span>{(resp.ms / 1000).toFixed(1)} s</span>}
           <div style={{ flex: 1 }} />
           <div className="seg">
