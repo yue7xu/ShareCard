@@ -17,16 +17,22 @@ const FIELDS = [
 
 type Resolved = { name: string | null; lat: number | null; lng: number | null; finalUrl: string };
 
+/** maps.app.goo.gl answers a desktop browser UA with a JavaScript page and never redirects; link unfurlers get the 302. */
+const UNFURL_UA = 'facebookexternalhit/1.1';
+
 /** Follow a Google Maps link (incl. maps.app.goo.gl short links) and pull out the place name and coordinates. */
 async function resolveMapsUrl(url: string): Promise<Resolved> {
   let finalUrl = url;
   let html = '';
-  try {
-    const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': UA, 'Accept-Language': 'en-US' } });
-    finalUrl = res.url || url;
-    html = await res.text();
-  } catch {
-    /* keep the original url */
+  for (const ua of [UNFURL_UA, UA]) {
+    try {
+      const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': ua, 'Accept-Language': 'en-US' } });
+      finalUrl = res.url || url;
+      html = await res.text();
+    } catch {
+      /* keep the original url */
+    }
+    if (/\/maps\/(place|search)\/|[?&]q=|@-?\d/.test(decodeURIComponent(finalUrl))) break;
   }
   const decoded = decodeURIComponent(finalUrl);
   let name: string | null = null;
