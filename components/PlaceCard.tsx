@@ -140,7 +140,7 @@ export function PlaceCard({ places, rows, notice, editable, loading, hoverKey, o
         <div className="pc-grid">
           {fields.map((r) => (
             <div key={r.key} className={'pc-cell' + hov(r.key)} {...hoverProps(r.key)}>
-              <div className="key">{r.label}</div>
+              <div className="key">{r.key === 'price' ? 'Price' : r.label}</div>
               <div className="pc-val">
                 {value(r, 0)}
                 {removeBtn(r)}

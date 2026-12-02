@@ -94,7 +94,7 @@ button { font: inherit; cursor: pointer; }
 .notegroup .add { border: 0; background: var(--blue); color: #fff; font-size: 12px; border-radius: 999px; padding: 3px 10px; }
 .notegroup .add:hover { background: var(--blue-hover); }
 .val.note { background: rgba(0, 122, 255, 0.06); border-radius: 6px; padding: 5px 6px; margin-left: -6px; }
-.tip { position: absolute; bottom: calc(100% + 6px); width: max-content; max-width: 230px; background: #1d1d1f; color: #fff; font-size: 12px; line-height: 16px; border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); z-index: 2; pointer-events: none; }
+.tip { position: absolute; transform: translateY(calc(-100% - 6px)); width: max-content; max-width: 230px; background: #1d1d1f; color: #fff; font-size: 12px; line-height: 16px; border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); z-index: 2; pointer-events: none; }
 .tip b { display: block; font-weight: 600; }
 .tip span { color: rgba(255, 255, 255, 0.78); }
 .tip::after { content: ''; position: absolute; left: 44px; bottom: -5px; width: 10px; height: 10px; background: #1d1d1f; transform: rotate(45deg); }
@@ -195,11 +195,15 @@ button { font: inherit; cursor: pointer; }
 .pane-seg { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .pane-seg .segbtn { padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thumbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.thumb-pick { position: relative; height: 64px; border-radius: 8px; padding: 0; background: var(--gray5) center / cover no-repeat; border: 1px solid var(--gray5); box-sizing: border-box; }
-.thumb-pick.on { border: 2px solid var(--blue); }
+/* each cell is a fixed box; the photo keeps its own proportions inside it, never cropped */
+.thumb-pick { position: relative; display: flex; align-items: center; justify-content: center; height: 96px; padding: 0; background: none; border: 0; }
+.thumb-pick img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 8px; border: 1px solid var(--gray5); box-sizing: border-box; }
+.thumb-pick.on img { border: 2px solid var(--blue); }
 .thumb-pick .order { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+/* in the pane the chips wrap onto two lines instead of scrolling */
 .pane .adds-wrap { margin-top: 0; }
-.pane .adds { padding-left: 0; }
+.pane .adds { flex-wrap: wrap; overflow: visible; padding-left: 0; padding-right: 0; }
+.pane .adds-fade, .pane .adds-next { display: none; }
 .pane-link { align-self: flex-start; padding-left: 0; }
 @media (max-width: 720px) {
   .draft.v2 { flex-direction: column; max-height: none; }

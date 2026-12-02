@@ -72,7 +72,7 @@ export default function Page() {
   const [own, setOwn] = useState<Own[]>([]);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
-  const [tip, setTip] = useState<{ key: string; about?: string; value: string; left: number } | null>(null);
+  const [tip, setTip] = useState<{ key: string; about?: string; value: string; left: number; top: number } | null>(null);
   const [addsMore, setAddsMore] = useState(false);
   const [picks, setPicks] = useState<Record<string, number[]>>({});
   const [photoTab, setPhotoTab] = useState(0);
@@ -387,7 +387,9 @@ export default function Page() {
     setHover({ key: 'chip:' + s.key, because: s.because });
     const wrap = el.closest('.adds-wrap');
     if (!wrap) return;
-    setTip({ key: s.key, about: s.about, value: s.value, left: Math.max(0, el.getBoundingClientRect().left - wrap.getBoundingClientRect().left) });
+    const r = el.getBoundingClientRect();
+    const w = wrap.getBoundingClientRect();
+    setTip({ key: s.key, about: s.about, value: s.value, left: Math.max(0, r.left - w.left), top: r.top - w.top });
   }
   function hideChip() {
     setHover(null);
@@ -649,9 +651,9 @@ export default function Page() {
                                 className={'thumb-pick' + (pos >= 0 ? ' on' : '')}
                                 aria-pressed={pos >= 0}
                                 aria-label={`${tabCard.header.title} photo ${i + 1}${pos >= 0 ? ', on card' : ''}`}
-                                style={{ backgroundImage: `url("${thumb(src)}")` }}
                                 onClick={() => togglePhoto(tabCard.id, i)}
                               >
+                                <img src={thumb(src)} alt="" />
                                 {pos >= 0 && <span className="order">{pos + 1}</span>}
                               </button>
                             );
@@ -660,7 +662,7 @@ export default function Page() {
                       )}
                     <div className="adds-wrap">
                       <div className={'adds' + (addsMore ? ' more' : '')} ref={addsRef} onScroll={updateAdds}>
-                        {chips.map((s) => (
+                        {chips.slice(0, 7).map((s) => (
                           <button
                             key={s.key}
                             className="chip"
@@ -714,7 +716,7 @@ export default function Page() {
                         </button>
                       )}
                       {tip && (
-                        <div role="tooltip" id="chip-tip" className="tip" style={{ left: tip.left }}>
+                        <div role="tooltip" id="chip-tip" className="tip" style={{ left: tip.left, top: tip.top }}>
                           {tip.about ? (
                             <>
                               <b>{tip.about}</b>
