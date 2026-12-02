@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CardResponse, Detail, DraftCard } from '@/lib/types';
-import { SentCard, SentCompare, rowRank, type SentCardData } from '@/components/SentCard';
+import { SentCard, type SentCardData } from '@/components/SentCard';
+import { PlaceCard, imagesOf, rowRank, rowsOf, type CardRow, type Place } from '@/components/PlaceCard';
 import type { Notice } from '@/lib/types';
-import { IconChevronRight, IconClock, IconPencil, IconPlus, IconRestore, IconSearch, IconUp, IconX } from '@/components/icons';
+import { IconChevronRight, IconPencil, IconPlus, IconRestore, IconSearch, IconUp, IconX } from '@/components/icons';
 
 const CONTACTS = ['Aunt', 'Friend', 'Judy'] as const;
 type Contact = (typeof CONTACTS)[number];
@@ -71,8 +72,10 @@ export default function Page() {
   const [own, setOwn] = useState<Own[]>([]);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
-  const [tip, setTip] = useState<{ key: string; about?: string; value: string; left: number } | null>(null);
+  const [tip, setTip] = useState<{ key: string; about?: string; value: string; left: number; top: number } | null>(null);
   const [addsMore, setAddsMore] = useState(false);
+  const [picks, setPicks] = useState<Record<string, number[]>>({});
+  const [photoTab, setPhotoTab] = useState(0);
   const [linkOnly, setLinkOnly] = useState(false);
   const [editing, setEditing] = useState<{ ek: string; value: string; also?: string[] } | null>(null);
   const [hover, setHover] = useState<{ key: string; because: string[] } | null>(null);
@@ -138,6 +141,8 @@ export default function Page() {
     setNoteText('');
     setNoteOpen(false);
     setTip(null);
+    setPicks({});
+    setPhotoTab(0);
     setLinkOnly(false);
     setEditing(null);
     setHover(null);
@@ -187,6 +192,13 @@ export default function Page() {
         // on a cache hit the moderator bar shows the lookup time, not the stored model time
         setResp(hit ? { ...j, ms: Date.now() - t0 } : j);
         hasCard.current = j.cards.length > 0;
+        setPicks((prev) => {
+          const next = { ...prev };
+          j.cards.forEach((c) => {
+            if (!next[c.id]) next[c.id] = imagesOf(c.header).slice(0, j.cards.length > 1 ? 2 : 3).map((_, i) => i);
+          });
+          return next;
+        });
         setLoading(false);
         if (j.error) log('card_error', { error: j.error, messages });
         log('card_shown', {
@@ -268,7 +280,13 @@ export default function Page() {
     })
   );
   sharedRows.sort((a, b) => rowRank(a.key) - rowRank(b.key));
-  const notice = isMulti ? resp?.notice : undefined;
+  const notice = resp?.notice;
+  const sharedMap = new Map(sharedRows.map((s) => [s.key, s]));
+  const draftRows: CardRow[] = sharedRows.map((s) => ({ key: s.key, label: s.label, values: s.cells.map((c) => c?.value ?? null) }));
+  const picksOf = (c: DraftCard) => (picks[c.id] ?? []).map((i) => imagesOf(c.header)[i]).filter(Boolean);
+  const draftPlaces: Place[] = cards.map((c) => ({ id: c.id, url: c.url, header: c.header, images: picksOf(c) }));
+  const tabCard: DraftCard | undefined = cards[Math.min(photoTab, Math.max(cards.length - 1, 0))];
+  const thumb = (src: string) => (src.startsWith('/api/photo') ? src + '&w=240' : src);
   const chips: Chip[] = [];
   cards.forEach((c) =>
     c.suggestions.forEach((s) => {
@@ -335,6 +353,12 @@ export default function Page() {
     setHover(null);
     log('add_suggestion', { key: d.key, value: d.value, ...(isMulti ? { cards: d.cards } : {}) });
   }
+  function togglePhoto(cardId: string, i: number) {
+    const cur = picks[cardId] ?? [];
+    const on = !cur.includes(i);
+    setPicks((p) => ({ ...p, [cardId]: on ? [...cur, i] : cur.filter((x) => x !== i) }));
+    log('photo_pick', { card: cardId, index: i, on });
+  }
   function addOwn() {
     const v = noteText.trim();
     if (!v) return;
@@ -363,7 +387,9 @@ export default function Page() {
     setHover({ key: 'chip:' + s.key, because: s.because });
     const wrap = el.closest('.adds-wrap');
     if (!wrap) return;
-    setTip({ key: s.key, about: s.about, value: s.value, left: Math.max(0, el.getBoundingClientRect().left - wrap.getBoundingClientRect().left) });
+    const r = el.getBoundingClientRect();
+    const w = wrap.getBoundingClientRect();
+    setTip({ key: s.key, about: s.about, value: s.value, left: Math.max(0, r.left - w.left), top: r.top - w.top });
   }
   function hideChip() {
     setHover(null);
@@ -376,7 +402,7 @@ export default function Page() {
     let sent: SentCardData[] = [];
     if (urls.length) {
       if (showDraft) {
-        sent = cards.map((c) => ({ url: c.url, header: c.header, rows: rowsFor(c).map((r) => ({ key: r.key, label: r.label, value: r.value })) }));
+        sent = cards.map((c) => ({ url: c.url, header: c.header, rows: rowsFor(c).map((r) => ({ key: r.key, label: r.label, value: r.value })), images: picksOf(c) }));
         sent = sent.concat((resp?.links ?? []).filter((l) => l.header).map((l) => ({ url: l.url, header: l.header!, rows: [] })));
       } else {
         sent = stdLinks.filter((l) => l.header).map((l) => ({ url: l.url, header: l.header!, rows: [] }));
@@ -436,6 +462,14 @@ export default function Page() {
         </button>
       </>
     );
+
+  const renderDraftValue = (row: CardRow, i: number) => {
+    const s = sharedMap.get(row.key);
+    const cell = s?.cells[i];
+    if (!s || !cell) return <span className="scmp-empty">Not listed</span>;
+    const eks = s.cells.filter((c): c is Cell => !!c).map((c) => c.ek);
+    return renderCell(cell, s, cards[i]?.header.title ?? '', s.own ? eks.filter((x) => x !== cell.ek) : []);
+  };
 
   // ---------- render ----------
   if (!session) {
@@ -534,8 +568,14 @@ export default function Page() {
               return (
                 <div key={i} className={'msg ' + (out ? 'out' : 'in')}>
                   {m.text && <div className="bubble">{m.text}</div>}
-                  {(m.group ?? 0) > 1 && <SentCompare cards={m.cards.slice(0, m.group)} notice={m.notice} />}
-                  {m.cards.slice((m.group ?? 0) > 1 ? m.group : 0).map((c, j) => (
+                  {(m.group ?? 0) >= 1 && (
+                    <PlaceCard
+                      places={m.cards.slice(0, m.group).map((c) => ({ id: c.url, url: c.url, header: c.header, images: c.images ?? imagesOf(c.header).slice(0, 1) }))}
+                      rows={rowsOf(m.cards.slice(0, m.group))}
+                      notice={m.notice}
+                    />
+                  )}
+                  {m.cards.slice((m.group ?? 0) >= 1 ? m.group : 0).map((c, j) => (
                     <SentCard key={j} card={c} />
                   ))}
                 </div>
@@ -567,136 +607,62 @@ export default function Page() {
                 )}
 
                 {showDraft && (
-                  <div className="draft">
-                    {isMulti ? (
-                      <div className="cmp-wrap">
-                        <div className="cmp" style={{ '--n': cards.length } as React.CSSProperties} aria-busy={loading}>
-                          <div className="cmp-row cmp-head">
-                            <div>
-                              {loading && (
-                                <div className="status" role="status">
-                                  <span className="spin" aria-hidden="true" />
-                                  Updating…
-                                </div>
-                              )}
-                            </div>
-                            {cards.map((c) => (
-                              <div className="cmp-place" key={c.id}>
-                                <div className="thumb" style={c.header.image ? { backgroundImage: `url("${c.header.image}")` } : undefined} />
-                                <div style={{ minWidth: 0, flex: 1 }}>
-                                  <div className="dtitle">{c.header.title}</div>
-                                  <div className="dsite">{c.header.site}</div>
-                                </div>
-                              </div>
-                            ))}
-                            <div />
+                  <div className="draft v2">
+                    <PlaceCard
+                      editable
+                      loading={loading}
+                      places={draftPlaces}
+                      rows={draftRows}
+                      notice={notice}
+                      hoverKey={hover?.key ?? null}
+                      onHoverRow={(k) => setHover(k ? { key: k, because: sharedMap.get(k)?.because ?? [] } : null)}
+                      renderValue={renderDraftValue}
+                      onRemove={remove}
+                    />
+                    <div className="pane">
+                      <div className="pane-head">
+                        <span className="pane-title">Photos</span>
+                        {loading ? (
+                          <div className="status" role="status">
+                            <span className="spin" aria-hidden="true" />
+                            Updating…
                           </div>
-                          {notice && (
-                            <div className="scmp-notice">
-                              <IconClock />
-                              <span>
-                                <b>{notice.headline}</b> {notice.detail}
-                              </span>
-                            </div>
-                          )}
-                          {sharedRows.map((s) => {
-                            const eks = s.cells.filter((c): c is Cell => !!c).map((c) => c.ek);
+                        ) : (
+                          <span className="pane-sub">{(tabCard ? picks[tabCard.id] ?? [] : []).length} on card</span>
+                        )}
+                      </div>
+                      {isMulti && (
+                        <div className="seg pane-seg" role="group" aria-label="Photos for" style={{ '--n': cards.length } as React.CSSProperties}>
+                          {cards.map((c, i) => (
+                            <button key={c.id} className="segbtn" aria-pressed={photoTab === i} onClick={() => setPhotoTab(i)}>
+                              {c.header.title}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {tabCard && imagesOf(tabCard.header).length > 0 && (
+                        <div className="thumbs">
+                          {imagesOf(tabCard.header).map((src, i) => {
+                            const pos = (picks[tabCard.id] ?? []).indexOf(i);
                             return (
-                              <div
-                                key={s.key + '|' + s.cells.map((c) => c?.value ?? '').join('|')}
-                                className={'cmp-row cmp-body' + (hover?.key === s.key ? ' hov' : '') + (loading ? ' updating' : '')}
-                                onMouseEnter={() => setHover({ key: s.key, because: s.because })}
-                                onMouseLeave={() => setHover(null)}
+                              <button
+                                key={i}
+                                type="button"
+                                className={'thumb-pick' + (pos >= 0 ? ' on' : '')}
+                                aria-pressed={pos >= 0}
+                                aria-label={`${tabCard.header.title} photo ${i + 1}${pos >= 0 ? ', on card' : ''}`}
+                                onClick={() => togglePhoto(tabCard.id, i)}
                               >
-                                <div className="key">{s.label}</div>
-                                {s.own ? (
-                                  <div className="cmp-cell cmp-span">{renderCell(s.cells.find((c): c is Cell => !!c)!, s, 'all places', eks.slice(1))}</div>
-                                ) : (
-                                  s.cells.map((cell, i) => (
-                                    <div className="cmp-cell" key={cards[i].id}>
-                                      {cell ? renderCell(cell, s, cards[i].header.title) : <div className="val cmp-empty">Not listed</div>}
-                                    </div>
-                                  ))
-                                )}
-                                <button className="act" title="Remove" aria-label={'Remove ' + s.label} onClick={() => remove(s.key)}>
-                                  <IconX />
-                                </button>
-                              </div>
+                                <img src={thumb(src)} alt="" />
+                                {pos >= 0 && <span className="order">{pos + 1}</span>}
+                              </button>
                             );
                           })}
                         </div>
-                      </div>
-                    ) : (
-                      <div className="draft-grid" style={{ gridTemplateColumns: `repeat(${Math.min(cards.length, 3)}, minmax(0, 1fr))` }}>
-                      {cards.map((c) => (
-                        <div className="dcard" key={c.id}>
-                          <div className="dhead">
-                            <div className="thumb" style={c.header.image ? { backgroundImage: `url("${c.header.image}")` } : undefined} />
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <div className="dtitle">{c.header.title}</div>
-                              <div className="dsite">{c.header.site}</div>
-                            </div>
-                            {loading && (
-                              <div className="status" role="status">
-                                <span className="spin" aria-hidden="true" />
-                                Updating…
-                              </div>
-                            )}
-                          </div>
-                          <div className={'rows' + (loading ? ' updating' : '')} aria-busy={loading}>
-                            {rowsFor(c).map((r) => (
-                              <div
-                                key={r.ek + '|' + r.value}
-                                className={'row' + (hover?.key === r.key ? ' hov' : '')}
-                                onMouseEnter={() => setHover({ key: r.key, because: r.because })}
-                                onMouseLeave={() => setHover(null)}
-                              >
-                                <div className="key">{r.label}</div>
-                                {editing?.ek === r.ek ? (
-                                  <input
-                                    className="editin"
-                                    autoFocus
-                                    aria-label={'Edit ' + r.label}
-                                    value={editing.value}
-                                    onChange={(e) => setEditing({ ek: r.ek, value: e.target.value })}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') {
-                                        e.preventDefault();
-                                        saveEdit();
-                                      } else if (e.key === 'Escape') {
-                                        e.preventDefault();
-                                        setEditing(null);
-                                      }
-                                    }}
-                                    onBlur={saveEdit}
-                                  />
-                                ) : (
-                                  <>
-                                    <div className={'val' + (r.own ? ' note' : '')}>{r.value}</div>
-                                    {r.edited && (
-                                      <button className="act" title="Restore original" aria-label={'Restore ' + r.label} onClick={() => restoreEdit(r.ek)}>
-                                        <IconRestore />
-                                      </button>
-                                    )}
-                                    <button className="act" title="Edit" aria-label={'Edit ' + r.label} onClick={() => setEditing({ ek: r.ek, value: r.value })}>
-                                      <IconPencil />
-                                    </button>
-                                    <button className="act" title="Remove" aria-label={'Remove ' + r.label} onClick={() => remove(r.key)}>
-                                      <IconX />
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    )}
-
+                      )}
                     <div className="adds-wrap">
                       <div className={'adds' + (addsMore ? ' more' : '')} ref={addsRef} onScroll={updateAdds}>
-                        {chips.map((s) => (
+                        {chips.slice(0, 7).map((s) => (
                           <button
                             key={s.key}
                             className="chip"
@@ -750,7 +716,7 @@ export default function Page() {
                         </button>
                       )}
                       {tip && (
-                        <div role="tooltip" id="chip-tip" className="tip" style={{ left: tip.left }}>
+                        <div role="tooltip" id="chip-tip" className="tip" style={{ left: tip.left, top: tip.top }}>
                           {tip.about ? (
                             <>
                               <b>{tip.about}</b>
@@ -762,27 +728,11 @@ export default function Page() {
                         </div>
                       )}
                     </div>
-
-                    <div className="foot">
-                      <div>
-                        {removedList.length > 0 && (
-                          <button className="textbtn muted" aria-expanded={showRemoved} onClick={() => setShowRemoved((s) => !s)}>
-                            {(showRemoved ? '▾ ' : '▸ ') + `Removed (${removedList.length})`}
-                          </button>
-                        )}
-                      </div>
-                      <button
-                        className="textbtn"
-                        onClick={() => {
-                          setLinkOnly(true);
-                          setEditing(null);
-                          log('link_only');
-                        }}
-                      >
-                        Send link only
-                      </button>
-                    </div>
-
+                      {removedList.length > 0 && (
+                        <button className="textbtn muted pane-link" aria-expanded={showRemoved} onClick={() => setShowRemoved((s) => !s)}>
+                          {(showRemoved ? '▾ ' : '▸ ') + `Removed (${removedList.length})`}
+                        </button>
+                      )}
                     {showRemoved && removedList.length > 0 && (
                       <div className="removed">
                         {removedList.map((x) => (
@@ -808,6 +758,18 @@ export default function Page() {
                         </div>
                       </div>
                     )}
+                      <div style={{ flex: 1 }} />
+                      <button
+                        className="textbtn pane-link"
+                        onClick={() => {
+                          setLinkOnly(true);
+                          setEditing(null);
+                          log('link_only');
+                        }}
+                      >
+                        Send link only
+                      </button>
+                    </div>
                   </div>
                 )}
 
