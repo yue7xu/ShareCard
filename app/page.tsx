@@ -9,6 +9,7 @@ import { IconChevronRight, IconPencil, IconPlus, IconRestore, IconSearch, IconUp
 
 const CONTACTS = ['Aunt', 'Friend', 'Judy'] as const;
 type Contact = (typeof CONTACTS)[number];
+const DEV_THREADS_KEY = 'sc2_dev_threads';
 type Msg = { from: 'me' | 'them'; text: string; cards: SentCardData[]; group?: number; notice?: Notice; at: number };
 type Own = { key: string; label: string; value: string };
 type Row = Detail & { ek: string; edited: boolean; own?: boolean };
@@ -81,6 +82,7 @@ export default function Page() {
   const [hover, setHover] = useState<{ key: string; because: string[] } | null>(null);
   const [showRemoved, setShowRemoved] = useState(false);
   const [view, setView] = useState<'sender' | 'receiver'>('sender');
+  const [reply, setReply] = useState('');
 
   const text = texts[contact];
   const urls = useMemo(() => urlsOf(text), [text]);
@@ -103,12 +105,29 @@ export default function Page() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Developer mode: skip the participant code, show the moderator bar, write nothing to the database. */
+  /** Developer mode: skip the participant code, show the moderator bar, write nothing to the database.
+   *  Threads live in localStorage so a scenario's chat history survives a reload. */
   function startDev() {
     setDev(true);
     setMod(true);
     setCode('DEV');
     setSession('dev');
+    try {
+      const saved = JSON.parse(localStorage.getItem(DEV_THREADS_KEY) ?? 'null');
+      if (saved && CONTACTS.every((c) => Array.isArray(saved[c]))) setThreads(saved);
+    } catch {
+      /* ignore a corrupt store */
+    }
+  }
+
+  useEffect(() => {
+    if (!dev) return;
+    localStorage.setItem(DEV_THREADS_KEY, JSON.stringify(threads));
+  }, [dev, threads]);
+
+  function clearChats() {
+    setThreads({ Aunt: [], Friend: [], Judy: [] });
+    setReply('');
   }
 
   async function start(c: string) {
@@ -430,6 +449,15 @@ export default function Page() {
     resetDraft();
   }
 
+  /** Developer mode: the receiver replies as the contact. Not logged; Stage 2 reads only the sender's messages. */
+  function sendReply() {
+    const raw = reply.trim();
+    if (!raw) return;
+    const msg: Msg = { from: 'them', text: raw, cards: [], at: Date.now() };
+    setThreads((t) => ({ ...t, [contact]: [...t[contact], msg] }));
+    setReply('');
+  }
+
   /** Fields every card carries: the sender can drop them, not rewrite them. */
   const LOCKED = new Set(['hours', 'price', 'type', 'address']);
   const renderCell = (cell: Cell, s: SharedRow, place: string, also: string[] = [], locked = false) =>
@@ -511,6 +539,11 @@ export default function Page() {
         <div className="modbar">
           <span style={{ fontWeight: 600, color: '#3a3a3c' }}>{code}</span>
           {dev && <span>not logged</span>}
+          {dev && (
+            <button className="textbtn muted" onClick={clearChats}>
+              Clear chats
+            </button>
+          )}
           {resp && <span>{(resp.ms / 1000).toFixed(1)} s</span>}
           <div style={{ flex: 1 }} />
           <div className="seg">
@@ -818,6 +851,32 @@ export default function Page() {
                     }}
                   />
                   <button className="sendbtn" aria-label="Send" onClick={send} disabled={!text.trim()}>
+                    <IconUp />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : dev ? (
+            <div className="composer-wrap">
+              <div className="composer">
+                <div className="field">
+                  <div className="mirror" aria-hidden="true">
+                    <Highlighted text={reply} phrases={[]} />
+                  </div>
+                  <textarea
+                    className="ta"
+                    aria-label="Message"
+                    placeholder="iMessage"
+                    value={reply}
+                    onChange={(e) => setReply(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        sendReply();
+                      }
+                    }}
+                  />
+                  <button className="sendbtn" aria-label="Send" onClick={sendReply} disabled={!reply.trim()}>
                     <IconUp />
                   </button>
                 </div>
