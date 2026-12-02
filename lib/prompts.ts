@@ -22,7 +22,7 @@ Inputs:
 
 Step 1. Work out from the sender's words: what the receiver needs to decide; the day/time mentioned (if any); what the sender has already handled (e.g. "I can pick you up" → getting there is handled, so skip address and parking; "I booked a table" → reservations handled).
 
-Step 2. For each place choose 2–5 details, most important first. Skip what the sender already handled. If there are several places, use the SAME keys in the SAME order for every place, chosen to help compare them (e.g. cuisine, price, dietary, hours).
+Step 2. For each place choose up to 6 details, most important first. Always include these when the place has them: hours (for the day), price, type, address. Then add the 1–2 others that matter most for the decision. Skip what the sender already handled, except those four. If there are several places, use the SAME keys in the SAME order for every place, chosen to help compare them (e.g. cuisine, price, dietary, hours).
 
 Step 3. Write each value in ≤ 8 words, plain facts, no opinions, no selling, no exclamation marks, in the language of the sender's messages. Hours are opening hours, never a plan or a booking time: give only the day the sender mentioned (today or tonight if none) and make the label say "Open" plus that day: "Open tonight" → "5–10 PM", "Open tomorrow" → "8 AM–5 PM", "Open Saturday" → "4:30–11 PM"; for a weekend or several days, "Open Sat · Sun" → "5–10 PM · Closed". If the place is closed that day, the label is just the day ("Sunday") and the value "Closed". For reservations the value is "Accepted", "Required" or "Walk-in only", never a sentence. Labels are 1–3 words. Use sentence case for every label and value: capitalize only the first word and proper nouns, kept exactly as given in <places>.
 
