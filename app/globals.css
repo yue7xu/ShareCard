@@ -194,8 +194,8 @@ button { font: inherit; cursor: pointer; }
 .pane-sub { font-size: 12px; color: var(--secondary); }
 .pane-seg { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .pane-seg .segbtn { padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.thumb-pick { position: relative; height: 56px; border-radius: 8px; padding: 0; background: var(--gray5) center / cover no-repeat; border: 1px solid var(--gray5); box-sizing: border-box; }
+.thumbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.thumb-pick { position: relative; height: 64px; border-radius: 8px; padding: 0; background: var(--gray5) center / cover no-repeat; border: 1px solid var(--gray5); box-sizing: border-box; }
 .thumb-pick.on { border: 2px solid var(--blue); }
 .thumb-pick .order { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .pane .adds-wrap { margin-top: 0; }
