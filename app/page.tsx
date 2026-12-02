@@ -666,7 +666,7 @@ export default function Page() {
                       )}
                     <div className="adds-wrap">
                       <div className={'adds' + (addsMore ? ' more' : '')} ref={addsRef} onScroll={updateAdds}>
-                        {chips.slice(0, 7).map((s) => (
+                        {chips.slice(0, 5).map((s) => (
                           <button
                             key={s.key}
                             className="chip"
