@@ -11,6 +11,8 @@ export const maxDuration = 60;
 const URL_RE = /https?:\/\/[^\s]+/g;
 /** Chips the study showed people reach for most come first. */
 const PRIORITY = ['rating', 'address', 'parking'];
+/** Fields every card carries when the place has them (hours too, but the model phrases those per day). */
+const DEFAULTS = ['type', 'price', 'address'];
 
 function nowString() {
   return new Date().toLocaleString('en-US', {
@@ -75,7 +77,11 @@ export async function POST(req: Request) {
         const allowed = new Set(p.facts.map((f) => f.key));
         const proper = properNouns(p.header.title, p.facts);
         const tidy = (d: Detail): Detail => ({ ...d, label: sentenceCase(d.label, proper), value: sentenceCase(d.value, proper) });
-        const details = clean(c?.details, allowed, quoteSource).slice(0, 5).map(tidy);
+        const details = clean(c?.details, allowed, quoteSource).slice(0, 6).map(tidy);
+        DEFAULTS.forEach((key) => {
+          const f = p.facts.find((x) => x.key === key);
+          if (f && !details.some((d) => d.key === key)) details.push(tidy({ key: f.key, label: f.label, value: f.value, because: [] }));
+        });
         const shown = new Set(details.map((d) => d.key));
         const fromModel = clean(c?.suggestions, allowed, quoteSource).map(tidy);
         // every fact not on the card is a chip: the model's phrasing when it gave one, else the raw fact
