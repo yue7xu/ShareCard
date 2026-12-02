@@ -66,11 +66,12 @@ function factsFromPlace(p: any): Fact[] {
   add('type', 'Type', p.primaryTypeDisplayName?.text);
   const pr = p.priceRange;
   const range = pr ? [money(pr.startPrice), money(pr.endPrice)].filter(Boolean).join('–') : '';
-  add('price', 'Price', range ? range + ' per person' : PRICE_LEVEL[p.priceLevel]);
+  if (range) add('price', 'Price per person', range);
+  else add('price', 'Price', PRICE_LEVEL[p.priceLevel]);
   add('hours', 'Hours', p.regularOpeningHours?.weekdayDescriptions?.join('; '));
   add('address', 'Address', p.shortFormattedAddress || p.formattedAddress);
   if (p.rating) add('rating', 'Rating', `${p.rating} (${p.userRatingCount ?? 0} reviews)`);
-  if (p.reservable !== undefined) add('reservations', 'Reservations', p.reservable ? 'Takes reservations' : 'No reservations');
+  if (p.reservable !== undefined) add('reservations', 'Reservations', p.reservable ? 'Accepted' : 'Walk-in only');
   if (p.servesVegetarianFood) add('dietary', 'Dietary', 'Vegetarian options');
   const seating: string[] = [];
   if (p.outdoorSeating) seating.push('Outdoor seating');

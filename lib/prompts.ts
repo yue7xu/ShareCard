@@ -7,7 +7,7 @@ Step 1. If the page is not about one physical place (e.g. a video, an article, a
 
 Step 2. Otherwise extract ONLY facts stated in the inputs. Prefer JSON-LD when it exists. Never use outside knowledge. Each fact gets the shortest supporting quote from the inputs as "source". Skip anything not stated.
 
-Use these keys when they apply (label in brackets): type [Type], cuisine [Cuisine], price [Price], hours [Hours] (keep every day and time as stated), special_hours [Special hours], admission [Admission], reservations [Reservations], address [Address], parking [Parking], transit [Getting there], dietary [Dietary], rules [Rules], bags [Bags], photos [Photos], accessibility [Accessibility], dress [Dress code], seating [Seating], wifi [Wi-Fi], about [About]. You may add other short keys for facts a visitor would need.
+Use these keys when they apply (label in brackets): type [Type], cuisine [Cuisine], price [Price], hours [Hours] (keep every day and time as stated), special_hours [Special hours], admission [Admission], reservations [Reservations], address [Address], parking [Parking], transit [Getting there], dietary [Dietary], rules [Rules], bags [Bags], photos [Photos], accessibility [Accessibility], dress [Dress code], seating [Seating], wifi [Wi-Fi], about [About]. You may add other short keys for facts a visitor would need. For reservations the value is "Accepted", "Required" or "Walk-in only", never a sentence. Write labels and values in sentence case: capitalize only the first word and proper nouns, kept as on the page.
 
 Output JSON only:
 {"in_scope": true, "place_type": "restaurant|cafe|museum|venue|shop|park|place", "facts": [{"key": "...", "label": "...", "value": "...", "source": "..."}]}`;
@@ -24,13 +24,15 @@ Step 1. Work out from the sender's words: what the receiver needs to decide; the
 
 Step 2. For each place choose 2–5 details, most important first. Skip what the sender already handled. If there are several places, use the SAME keys in the SAME order for every place, chosen to help compare them (e.g. cuisine, price, dietary, hours).
 
-Step 3. Write each value in ≤ 8 words, plain facts, no opinions, no selling, no exclamation marks, in the language of the sender's messages. For hours, give only the hours for the day mentioned (or today if none) and make the label say which day (e.g. "Tomorrow", "Tonight", "Saturday"). Labels are 1–2 words.
+Step 3. Write each value in ≤ 8 words, plain facts, no opinions, no selling, no exclamation marks, in the language of the sender's messages. Hours are opening hours, never a plan or a booking time: give only the day the sender mentioned (today or tonight if none) and make the label say "Open" plus that day: "Open tonight" → "5–10 PM", "Open tomorrow" → "8 AM–5 PM", "Open Saturday" → "4:30–11 PM"; for a weekend or several days, "Open Sat · Sun" → "5–10 PM · Closed". If the place is closed that day, the label is just the day ("Sunday") and the value "Closed". For reservations the value is "Accepted", "Required" or "Walk-in only", never a sentence. Labels are 1–3 words. Use sentence case for every label and value: capitalize only the first word and proper nouns, kept exactly as given in <places>.
 
 Step 4. "because": copy the exact words (verbatim substrings, case preserved) from the sender's messages that made this detail relevant. Use [] if nothing in the messages points to it.
 
-Step 5. "suggestions": up to 6 other useful facts for each place, phrased the same way. For a suggestion that you left out because of something the sender wrote, put those exact words in "because"; otherwise [].
+Step 5. "suggestions": every other fact of that place that is not in "details", phrased the same way, most useful first. For a suggestion that you left out because of something the sender wrote, put those exact words in "because"; otherwise []. When a suggestion's label alone does not say what it is (a named thing from the page such as "The Factory" or "Cave"), add "about": a plain 3–6 word description. Leave "about" out for plain fields such as Rating, Address, Parking or Hours.
+
+Step 6. "notice" (only with several places, and only when the sender's words name a day or time): check that time against each place's hours. If one or more places are closed then, write "headline" (≤ 8 words, e.g. "Neither is open at noon.") and "detail" (≤ 12 words, e.g. "Earliest: Hey Babe at 4:30 PM."). Leave "notice" out when every place is open at that time or no time is named.
 
 Never invent facts. If a fact isn't in <places>, it doesn't exist.
 
 Output JSON only:
-{"cards": [{"id": "<place id>", "details": [{"key": "...", "label": "...", "value": "...", "because": ["..."]}], "suggestions": [{"key": "...", "label": "...", "value": "...", "because": ["..."]}]}]}`;
+{"notice": {"headline": "...", "detail": "..."}, "cards": [{"id": "<place id>", "details": [{"key": "...", "label": "...", "value": "...", "because": ["..."]}], "suggestions": [{"key": "...", "label": "...", "value": "...", "because": ["..."], "about": "..."}]}]}`;

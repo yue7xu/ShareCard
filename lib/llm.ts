@@ -9,7 +9,7 @@ function anthropic(): Anthropic {
 }
 
 /** Call Claude and parse the first JSON object in its reply. */
-export async function askJson<T>(model: string, system: string, user: string, maxTokens = 3000): Promise<T> {
+export async function askJson<T>(model: string, system: string, user: string, maxTokens = 3000, temperature?: number): Promise<T> {
   // No thinking before the answer: these are short, structured tasks and thinking adds ~15 s and eats the token budget.
   // Models differ in how they spell "off" ("between_tools" vs "disabled"), so remember what works per model.
   const tryModes = thinkingMode.has(model) ? [thinkingMode.get(model)!] : ['between_tools', 'disabled'];
@@ -21,6 +21,7 @@ export async function askJson<T>(model: string, system: string, user: string, ma
       res = await anthropic().messages.create({
         model,
         max_tokens: maxTokens,
+        ...(temperature === undefined ? {} : { temperature }),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         thinking: { type: mode } as any,
         system,
