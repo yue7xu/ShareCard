@@ -11,6 +11,18 @@ const CONTACTS = ['Aunt', 'Friend', 'Judy'] as const;
 type Contact = (typeof CONTACTS)[number];
 const DEV_THREADS_KEY = 'sc2_dev_threads';
 type Msg = { from: 'me' | 'them'; text: string; cards: SentCardData[]; group?: number; notice?: Notice; at: number };
+
+/** Opening messages every thread starts with. `at: 0` keeps them outside the intent window, so only what the sender types now shapes the card. */
+const seed = (from: Msg['from'], text: string): Msg => ({ from, text, cards: [], at: 0 });
+const SEED_THREADS: Record<Contact, Msg[]> = {
+  Aunt: [
+    seed('me', 'let me know when you arrive.'),
+    seed('them', 'I just landed.'),
+    seed('them', "can you find a restaurant near my hotel and your school? can't wait to chat with you.")
+  ],
+  Friend: [seed('them', 'Such a busy semester. Do you want to meet sometime this week to catch up?'), seed('me', 'yessssss. We can find a restaurant near campus tmrw.')],
+  Judy: [seed('me', 'thank you for sharing so much personal experience.')]
+};
 type Own = { key: string; label: string; value: string };
 type Row = Detail & { ek: string; edited: boolean; own?: boolean };
 type Cell = { ek: string; value: string; edited: boolean; own?: boolean };
@@ -63,7 +75,7 @@ export default function Page() {
   const [mod, setMod] = useState(false);
   const [dev, setDev] = useState(false);
   const [contact, setContact] = useState<Contact>('Aunt');
-  const [threads, setThreads] = useState<Record<Contact, Msg[]>>({ Aunt: [], Friend: [], Judy: [] });
+  const [threads, setThreads] = useState<Record<Contact, Msg[]>>(SEED_THREADS);
   const [texts, setTexts] = useState<Record<Contact, string>>({ Aunt: '', Friend: '', Judy: '' });
   const [resp, setResp] = useState<CardResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -126,7 +138,7 @@ export default function Page() {
   }, [dev, threads]);
 
   function clearChats() {
-    setThreads({ Aunt: [], Friend: [], Judy: [] });
+    setThreads(SEED_THREADS);
     setReply('');
   }
 
