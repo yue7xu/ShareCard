@@ -69,7 +69,7 @@ function factsFromPlace(p: any): Fact[] {
   const add = (key: string, label: string, value: string | null | undefined) => {
     if (value) f.push({ key, label, value });
   };
-  add('type', 'Type', p.primaryTypeDisplayName?.text);
+  add('type', 'Type', specificType(p));
   const pr = p.priceRange;
   const range = pr ? [money(pr.startPrice), money(pr.endPrice)].filter(Boolean).join('–') : '';
   if (range) add('price', 'Price per person', range);
@@ -104,6 +104,21 @@ function factsFromPlace(p: any): Fact[] {
   if (p.takeout) add('takeout', 'Takeout', 'Available');
   add('about', 'About', p.editorialSummary?.text);
   return f;
+}
+
+const GENERIC_TYPES = new Set(['Restaurant', 'Cafe', 'Café', 'Bar', 'Food', 'Store', 'Shop', 'Point of interest', 'Establishment']);
+const SKIP_TYPES = new Set(['restaurant', 'food', 'point_of_interest', 'establishment', 'meal_takeaway', 'meal_delivery', 'store', 'bar', 'cafe']);
+
+/** "Middle Eastern restaurant" rather than "Restaurant": the most specific entry in `types` when the display name is generic. */
+function specificType(p: any): string | undefined {
+  const shown: string | undefined = p.primaryTypeDisplayName?.text;
+  if (shown && !GENERIC_TYPES.has(shown)) return shown;
+  const t: string[] = p.types || [];
+  const specific = t.find((x) => !SKIP_TYPES.has(x) && /_(restaurant|cafe|coffee_shop|bar|bakery|shop|store|house|grill|kitchen)$/.test(x)) || t.find((x) => !SKIP_TYPES.has(x) && /_/.test(x));
+  if (!specific) return shown;
+  const words = specific.split('_');
+  const last = words.pop()!;
+  return words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') + ' ' + last;
 }
 
 function placeType(p: any): string {
@@ -141,7 +156,7 @@ export async function fromMaps(
       site: 'Google Maps',
       image: photos[0] ?? null,
       images: photos,
-      kind: p.primaryTypeDisplayName?.text || undefined
+      kind: specificType(p) || undefined
     },
     facts: factsFromPlace(p),
     placeType: placeType(p)

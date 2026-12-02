@@ -430,8 +430,12 @@ export default function Page() {
     resetDraft();
   }
 
-  const renderCell = (cell: Cell, s: SharedRow, place: string, also: string[] = []) =>
-    editing?.ek === cell.ek ? (
+  /** Fields every card carries: the sender can drop them, not rewrite them. */
+  const LOCKED = new Set(['hours', 'price', 'type', 'address']);
+  const renderCell = (cell: Cell, s: SharedRow, place: string, also: string[] = [], locked = false) =>
+    locked ? (
+      <div className={'val' + (cell.own ? ' note' : '')}>{cell.value}</div>
+    ) : editing?.ek === cell.ek ? (
       <input
         className="editin"
         autoFocus
@@ -468,7 +472,7 @@ export default function Page() {
     const cell = s?.cells[i];
     if (!s || !cell) return <span className="scmp-empty">Not listed</span>;
     const eks = s.cells.filter((c): c is Cell => !!c).map((c) => c.ek);
-    return renderCell(cell, s, cards[i]?.header.title ?? '', s.own ? eks.filter((x) => x !== cell.ek) : []);
+    return renderCell(cell, s, cards[i]?.header.title ?? '', s.own ? eks.filter((x) => x !== cell.ek) : [], LOCKED.has(row.key));
   };
 
   // ---------- render ----------
