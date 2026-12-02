@@ -2,6 +2,10 @@ export type Header = {
   title: string;
   site: string;
   image: string | null;
+  /** Up to 6 photos the sender can pick from; `image` stays the first for older cached places. */
+  images?: string[];
+  /** Short place type for the header line, e.g. "Scandinavian restaurant". */
+  kind?: string;
 };
 
 export type Fact = { key: string; label: string; value: string; source?: string };

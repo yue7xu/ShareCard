@@ -5,7 +5,7 @@ export const runtime = 'nodejs';
 
 const TYPES = new Set([
   'card_shown', 'card_error', 'remove', 'restore', 'restore_all', 'edit', 'restore_edit', 'add_suggestion',
-  'add_own', 'link_only', 'show_card', 'send', 'switch_contact'
+  'add_own', 'link_only', 'show_card', 'send', 'switch_contact', 'photo_pick'
 ]);
 
 export async function POST(req: Request) {

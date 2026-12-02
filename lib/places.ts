@@ -128,12 +128,14 @@ export async function fromMaps(
   const data = await res.json();
   const p = data.places?.[0];
   if (!p) return null;
-  const photo = p.photos?.[0]?.name;
+  const photos: string[] = (p.photos || []).slice(0, 6).map((ph: { name: string }) => '/api/photo?name=' + encodeURIComponent(ph.name));
   return {
     header: {
       title: p.displayName?.text || r.name,
       site: 'Google Maps',
-      image: photo ? '/api/photo?name=' + encodeURIComponent(photo) : null
+      image: photos[0] ?? null,
+      images: photos,
+      kind: p.primaryTypeDisplayName?.text || undefined
     },
     facts: factsFromPlace(p),
     placeType: placeType(p)

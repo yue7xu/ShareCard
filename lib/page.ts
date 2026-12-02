@@ -37,6 +37,6 @@ export async function readPage(url: string): Promise<PageData> {
   const title = og['og:title'] || og['twitter:title'] || $('title').first().text().trim();
   let image = og['og:image'] || og['twitter:image'] || null;
   if (image && image.startsWith('/')) image = new URL(image, finalUrl).toString();
-  const header = title ? { title, site: og['og:site_name'] || host, image } : null;
+  const header = title ? { title, site: og['og:site_name'] || host, image, images: image ? [image] : [] } : null;
   return { header, jsonld, text, og };
 }
