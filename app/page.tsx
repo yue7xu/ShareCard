@@ -184,7 +184,8 @@ export default function Page() {
           if (!j.error) cardCache.current.set(cacheKey, j);
         }
         if (id !== seq.current) return;
-        setResp(j);
+        // on a cache hit the moderator bar shows the lookup time, not the stored model time
+        setResp(hit ? { ...j, ms: Date.now() - t0 } : j);
         hasCard.current = j.cards.length > 0;
         setLoading(false);
         if (j.error) log('card_error', { error: j.error, messages });
