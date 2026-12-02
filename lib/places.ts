@@ -17,16 +17,22 @@ const FIELDS = [
 
 type Resolved = { name: string | null; lat: number | null; lng: number | null; finalUrl: string };
 
+/** maps.app.goo.gl answers a desktop browser UA with a JavaScript page and never redirects; link unfurlers get the 302. */
+const UNFURL_UA = 'facebookexternalhit/1.1';
+
 /** Follow a Google Maps link (incl. maps.app.goo.gl short links) and pull out the place name and coordinates. */
 async function resolveMapsUrl(url: string): Promise<Resolved> {
   let finalUrl = url;
   let html = '';
-  try {
-    const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': UA, 'Accept-Language': 'en-US' } });
-    finalUrl = res.url || url;
-    html = await res.text();
-  } catch {
-    /* keep the original url */
+  for (const ua of [UNFURL_UA, UA]) {
+    try {
+      const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': ua, 'Accept-Language': 'en-US' } });
+      finalUrl = res.url || url;
+      html = await res.text();
+    } catch {
+      /* keep the original url */
+    }
+    if (/\/maps\/(place|search)\/|[?&]q=|@-?\d/.test(decodeURIComponent(finalUrl))) break;
   }
   const decoded = decodeURIComponent(finalUrl);
   let name: string | null = null;
@@ -66,11 +72,12 @@ function factsFromPlace(p: any): Fact[] {
   add('type', 'Type', p.primaryTypeDisplayName?.text);
   const pr = p.priceRange;
   const range = pr ? [money(pr.startPrice), money(pr.endPrice)].filter(Boolean).join('–') : '';
-  add('price', 'Price', range ? range + ' per person' : PRICE_LEVEL[p.priceLevel]);
+  if (range) add('price', 'Price per person', range);
+  else add('price', 'Price', PRICE_LEVEL[p.priceLevel]);
   add('hours', 'Hours', p.regularOpeningHours?.weekdayDescriptions?.join('; '));
   add('address', 'Address', p.shortFormattedAddress || p.formattedAddress);
   if (p.rating) add('rating', 'Rating', `${p.rating} (${p.userRatingCount ?? 0} reviews)`);
-  if (p.reservable !== undefined) add('reservations', 'Reservations', p.reservable ? 'Takes reservations' : 'No reservations');
+  if (p.reservable !== undefined) add('reservations', 'Reservations', p.reservable ? 'Accepted' : 'Walk-in only');
   if (p.servesVegetarianFood) add('dietary', 'Dietary', 'Vegetarian options');
   const seating: string[] = [];
   if (p.outdoorSeating) seating.push('Outdoor seating');

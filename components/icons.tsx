@@ -18,3 +18,9 @@ export const IconUp = () => (
 export const IconSearch = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth={2} {...base}><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
 );
+export const IconChevronRight = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth={2.2} {...base}><path d="M9 6l6 6-6 6" /></svg>
+);
+export const IconClock = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth={2} {...base}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+);
