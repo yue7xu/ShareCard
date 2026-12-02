@@ -13,6 +13,8 @@ const URL_RE = /https?:\/\/[^\s]+/g;
 const PRIORITY = ['rating', 'address', 'parking'];
 /** Fields every card carries when the place has them (hours too, but the model phrases those per day). */
 const DEFAULTS = ['type', 'price', 'address'];
+/** "Saturday at noon", "tomorrow at 7 pm", "tonight": a time of day the hours can be checked against. */
+const TIME_OF_DAY = /\b(\d{1,2}(:\d{2})?\s?(am|pm)|at \d{1,2}\b|noon|midnight|tonight|this morning|this afternoon|this evening|lunch|dinner|breakfast|brunch)\b/i;
 
 function nowString() {
   return new Date().toLocaleString('en-US', {
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
         3000,
         0
       );
-      if (places.length > 1 && out.notice && typeof out.notice.headline === 'string' && out.notice.headline.trim()) {
+      if (places.length > 1 && TIME_OF_DAY.test(messages.join(' ')) && out.notice && typeof out.notice.headline === 'string' && out.notice.headline.trim()) {
         res.notice = { headline: out.notice.headline.trim().slice(0, 80), detail: typeof out.notice.detail === 'string' ? out.notice.detail.trim().slice(0, 120) : '' };
       }
       res.cards = places.map((p): DraftCard => {

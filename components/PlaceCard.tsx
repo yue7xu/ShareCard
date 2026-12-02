@@ -44,6 +44,7 @@ export function PlaceCard({ places, rows, notice, editable, loading, hoverKey, o
   const n = places.length;
   const sorted = [...rows].sort((a, b) => rowRank(a.key) - rowRank(b.key));
   const ratingRow = sorted.find((r) => r.key === 'rating');
+  const hasTypeRow = sorted.some((r) => r.key === 'type');
   const fields = sorted.filter((r) => r.key !== 'rating' && !isNote(r.key));
   const notes = sorted.filter((r) => isNote(r.key));
 
@@ -93,7 +94,7 @@ export function PlaceCard({ places, rows, notice, editable, loading, hoverKey, o
           const go = (d: number) => setIdx((x) => ({ ...x, [p.id]: (k + d + imgs.length) % imgs.length }));
           const r = rating(ratingRow?.values[i]);
           const meta: React.ReactNode[] = [];
-          if (p.header.kind) meta.push(p.header.kind);
+          if (p.header.kind && !hasTypeRow) meta.push(p.header.kind);
           if (r)
             meta.push(
               r.count ? (
