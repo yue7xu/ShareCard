@@ -59,9 +59,33 @@ export function PlaceCard({ places, rows, notice, editable, loading, hoverKey, o
     onMouseLeave: () => onHoverRow?.(null)
   });
   const hov = (key: string) => (hoverKey === key ? ' hov' : '');
+  // sent card: clicking anywhere opens the place; the address is plain text to select and copy
+  const linkable = !editable;
+  const open = (i: number) => window.open(places[i].url, '_blank', 'noopener');
+  const linkProps = (i: number) =>
+    linkable
+      ? {
+          role: 'link' as const,
+          tabIndex: 0,
+          onClick: () => open(i),
+          onKeyDown: (e: React.KeyboardEvent) => {
+            if (e.key === 'Enter') open(i);
+          }
+        }
+      : {};
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const isAddr = (r: CardRow) => linkable && r.key === 'address';
+  const addrClass = (r: CardRow) => (isAddr(r) ? ' pc-addr' : '');
+  const addrHandlers = (r: CardRow) => (isAddr(r) ? { onClick: stop, onKeyDown: stop, onMouseDown: stop } : {});
 
   return (
-    <div className={'pc ' + (n > 1 ? 'pc-cmp' : 'pc-one') + (editable ? ' editable' : '')} style={{ '--n': n } as React.CSSProperties} aria-busy={loading}>
+    <div
+      className={'pc ' + (n > 1 ? 'pc-cmp' : 'pc-one') + (editable ? ' editable' : '') + (linkable && n === 1 ? ' pc-link' : '')}
+      style={{ '--n': n } as React.CSSProperties}
+      aria-busy={loading}
+      aria-label={linkable && n === 1 ? `Open ${places[0].header.title}` : undefined}
+      {...(n === 1 ? linkProps(0) : {})}
+    >
       <div className="pc-head">
         {places.map((p, i) => {
           const imgs = p.images;
@@ -97,14 +121,14 @@ export function PlaceCard({ places, rows, notice, editable, loading, hoverKey, o
             </>
           );
           return (
-            <div className="pc-place" key={p.id}>
+            <div className={'pc-place' + (linkable && n > 1 ? ' pc-link' : '')} key={p.id} {...(n > 1 ? linkProps(i) : {})}>
               <div className="pc-photo" style={imgs[k] ? { backgroundImage: `url("${imgs[k]}")` } : undefined}>
                 {imgs.length > 1 && (
                   <>
-                    <button type="button" className="pc-arrow prev" aria-label={`Previous ${p.header.title} photo`} onClick={() => go(-1)}>
+                    <button type="button" className="pc-arrow prev" aria-label={`Previous ${p.header.title} photo`} onClick={(e) => { e.stopPropagation(); go(-1); }}>
                       <IconChevronLeft />
                     </button>
-                    <button type="button" className="pc-arrow next" aria-label={`Next ${p.header.title} photo`} onClick={() => go(1)}>
+                    <button type="button" className="pc-arrow next" aria-label={`Next ${p.header.title} photo`} onClick={(e) => { e.stopPropagation(); go(1); }}>
                       <IconChevronRight />
                     </button>
                     <div className="pc-dots" aria-hidden="true">
@@ -118,7 +142,7 @@ export function PlaceCard({ places, rows, notice, editable, loading, hoverKey, o
               {editable ? (
                 <div className="pc-ph">{name}</div>
               ) : (
-                <a className="pc-ph" href={p.url} target="_blank" rel="noreferrer" aria-label={`Open ${p.header.title}`}>
+                <a className="pc-ph" href={p.url} target="_blank" rel="noreferrer" aria-label={`Open ${p.header.title}`} onClick={stop} tabIndex={-1}>
                   {name}
                 </a>
               )}
@@ -139,7 +163,7 @@ export function PlaceCard({ places, rows, notice, editable, loading, hoverKey, o
       {n === 1 ? (
         <div className="pc-grid">
           {fields.map((r) => (
-            <div key={r.key} className={'pc-cell' + hov(r.key)} {...hoverProps(r.key)}>
+            <div key={r.key} className={'pc-cell' + hov(r.key) + addrClass(r)} {...hoverProps(r.key)} {...addrHandlers(r)}>
               <div className="key">{r.key === 'price' ? 'Price' : r.label}</div>
               <div className="pc-val">
                 {value(r, 0)}
@@ -158,7 +182,11 @@ export function PlaceCard({ places, rows, notice, editable, loading, hoverKey, o
               </div>
               <div className="scmp-vals">
                 {places.map((p, i) => (
-                  <div className="pc-val" key={p.id}>
+                  <div
+                    className={'pc-val' + (linkable && !isAddr(r) ? ' pc-link' : '') + addrClass(r)}
+                    key={p.id}
+                    {...(isAddr(r) ? addrHandlers(r) : linkProps(i))}
+                  >
                     {value(r, i)}
                   </div>
                 ))}

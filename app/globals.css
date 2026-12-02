@@ -213,3 +213,7 @@ button { font: inherit; cursor: pointer; }
   .pc-reviews { display: none; }
 }
 .scmp-note .val.note { background: transparent; padding: 0; margin: 0; }
+/* sent card: the card is the link, the address is text to copy */
+.pc-link { cursor: pointer; }
+.pc-addr, .pc-addr .pc-val { user-select: text; cursor: text; }
+.pc-link:focus-visible { outline: 3px solid rgba(0, 122, 255, 0.45); outline-offset: -3px; }
