@@ -182,14 +182,15 @@ media/                README images
 
 ## 📄 Citation
 
-The paper is under submission. Citation details will be added here.
+A paper describing this work is in preparation. If you use this code, please cite:
 
 ```bibtex
 @misc{xu2026sharecard,
   title  = {ShareCard: AI-Assisted Recipient Design for Sharing Places in Chat},
-  author = {Xu, Yue and Saffer, Dan and Myers, Brad A.},
+  author = {Xu, Yue and Gao, Gaode and Saffer, Dan and Myers, Brad A.},
   year   = {2026},
-  note   = {Under submission}
+  note   = {Manuscript in preparation},
+  howpublished = {\url{https://github.com/yue7xu/ShareCard}}
 }
 ```
 
